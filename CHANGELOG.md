@@ -8,6 +8,7 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 ## [Unreleased]
 
 ### Added
+- The note context panel can be collapsed from the panel button beside Properties. The editor reclaims the space, and the preference persists across notes, split panes, and reloads without interrupting edits.
 - Design tokens (`src/styles/tokens.css`): primitive scales, semantic light and dark colors with text-on-accent and text-on-danger pairs, spacing, type, radius, elevation, motion, layers, and target sizes.
 - In-app confirmation dialog and notices (`src/ui/dialogs.js`) in place of the browser's blocking `alert()` and `confirm()`; permanent deletes are styled as destructive and focus Cancel first.
 - Undo for moving a note to Trash, in the notice that confirms it.
@@ -25,6 +26,7 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 - Tasks, Calendar, Archive, and Trash open in the main area in place of the editor, as the graph does, instead of in dialogs. Their rail buttons show which view is active; pressing one again, Escape, Close, or opening a note returns to the editor. Global shortcuts keep working while they are shown.
 
 ### Changed
+- The mobile shell contains its top margin and uses the dynamic viewport height, preventing page overflow while panels keep their own scrolling.
 - The note banner's picker, gradient presets and Reposition, and the command palette's command list, now load on demand instead of with the app, cutting first-paint JavaScript and CSS by 2,110 B gzip (82,352 to 80,242 B; shell budget held at 82 KiB). The picker starts loading when the pointer or focus reaches a banner, so Change, Reposition and Add banner still respond at once. New `banner` budget route (3 KiB); the `retrieval` budget rises to 29 KiB because it now carries the command list.
 - Dialogs, the command palette, the More actions menu, and the slash menu fade in over 120–180 ms, and the phone sidebar slides on the same motion tokens; with reduced motion requested, they appear at once.
 - Callout headers, the note tree's expand/collapse buttons, and the notice close button use icons instead of emoji and "▸", "▾", and "×" characters. The accessibility gate now also rejects those characters in controls, and it scans notices.

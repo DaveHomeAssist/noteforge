@@ -262,6 +262,9 @@ export class WorkspaceView {
       if (id && ids.has(id)) this.editors[pane].open(id, { discardPending: true });
     }
   }
+  reflectContext() {
+    for (const editor of Object.values(this.editors)) editor.reflectContext();
+  }
   reflectPin(id) {
     for (const editor of Object.values(this.editors)) editor.reflectPin(id);
   }
