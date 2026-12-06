@@ -24,6 +24,9 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 - The sitemap no longer carries a hand-written `lastmod` date that went stale.
 - Corrected the CSP comment in `vite.config.js`: remote images in notes do load
   from their servers, so opening such a note is visible to that server.
+- The `visual-baselines` workflow now commits regenerated screenshot baselines
+  back to the branch it ran on (never `main`), so an intended UI change no
+  longer needs the artifact downloaded and copied by hand.
 
 ### Component clarity
 
