@@ -4,22 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ffffff" />
-  <!-- Pre-paint theme: apply the mirrored preference (written by src/ui/theme.js) before CSS/JS load so dark users never see a light flash. Kept single-line and free of double quotes; vite.config.js hashes it into the production CSP. Dark colour = --bg-elev in src/styles.css. -->
-  <script>try{var t=localStorage.getItem('noteforge:theme');if(t==='system')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';if(t==='dark'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#1e2127'}}catch(e){}</script>
-  <title>NoteForge</title>
-<meta name="description" content="NoteForge is a local-first notes app with Markdown, wikilinks, backlinks, tags, graph view, templates, offline use, and export.">
+  <!-- Pre-paint theme (and a framing guard: the app hides itself inside another page, since Pages cannot send frame-ancestors): apply the mirrored preference (written by src/ui/theme.js) before CSS/JS load so dark users never see a light flash. Kept single-line and free of double quotes; vite.config.js hashes it into the production CSP. Dark colour = --bg-elev in src/styles.css. -->
+  <script>try{if(self!==top)document.documentElement.style.display='none';var t=localStorage.getItem('noteforge:theme');if(t==='system')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';if(t==='dark'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#1e2127'}}catch(e){}</script>
+  <title>NoteForge: private offline Markdown notes</title>
+<meta name="description" content="Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.">
 <link rel="canonical" href="https://systembydave.com/noteforge/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="NoteForge">
 <meta property="og:title" content="NoteForge">
-<meta property="og:description" content="NoteForge is a local-first notes app with Markdown, wikilinks, backlinks, tags, graph view, templates, offline use, and export.">
+<meta property="og:description" content="Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.">
 <meta property="og:url" content="https://systembydave.com/noteforge/">
-<meta property="og:image" content="https://systembydave.com/noteforge/og-image.svg">
+<meta property="og:image" content="https://systembydave.com/noteforge/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="NoteForge">
-<meta name="twitter:description" content="NoteForge is a local-first notes app with Markdown, wikilinks, backlinks, tags, graph view, templates, offline use, and export.">
-<meta name="twitter:image" content="https://systembydave.com/noteforge/og-image.svg">
+<meta name="twitter:description" content="Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.">
+<meta name="twitter:image" content="https://systembydave.com/noteforge/og-image.png">
   <link rel="icon" href="/icon.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon.svg" />

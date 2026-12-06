@@ -1,7 +1,7 @@
 {
   "name": "noteforge",
-  "version": "1.2.0",
-  "description": "NoteForge — local-first note-taking app inspired by Obsidian/Notion: markdown, wikilinks, backlinks, tags, graph view",
+  "version": "1.3.0",
+  "description": "NoteForge: Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.",
   "type": "module",
   "engines": {
     "node": ">=22"

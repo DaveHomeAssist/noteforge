@@ -1839,4 +1839,5 @@ class App {
 
 document.addEventListener('DOMContentLoaded', () => {
   window.app = new App();
+  if (location.hostname === 'davehomeassist.github.io') import('./mirror-notice.js').then((m) => m.showMirrorNotice());
 });

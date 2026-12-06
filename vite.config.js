@@ -7,8 +7,12 @@ import { execFileSync } from 'node:child_process';
 // Content-Security-Policy. Two profiles: a permissive one for `vite dev` (HMR
 // needs inline/eval + a WebSocket), and a strict one baked into the production
 // build. The strict policy is the real hardening — it blocks injected inline
-// scripts (XSS), stops CSS `url()` / <img> beacons and any exfil to third
-// parties, and forbids plugins, framing, and <base> hijacking.
+// scripts (XSS), stops script and fetch exfil to third parties (connect-src),
+// and forbids plugins and <base> hijacking. It does NOT stop image beacons:
+// img-src allows any https: origin so notes can show remote images and
+// banners, which means opening a note with a remote image tells that server.
+// Framing is not blocked here either (see frame-ancestors below); index.html
+// hides the app when it is framed instead.
 //
 // `style-src` keeps 'unsafe-inline' because the app legitimately sets inline
 // styles (banner gradients/positions, the SVG graph); rendered markdown is
