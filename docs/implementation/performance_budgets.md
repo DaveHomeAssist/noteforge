@@ -37,7 +37,7 @@ over. CI runs it after every build on Node 22 and 24.
 
 | Route | Loads | Measured gzip | Budget |
 | --- | --- | ---: | ---: |
-| shell | first paint | 75,571 B | 99,328 B (97 KiB, raised 2026-10-04) |
+| shell | first paint | 75,571 B | 100,352 B (98 KiB, raised 2026-12-06) |
 | editor | outline, backlink index, navigation | 5,389 B | 6,144 B |
 | graph | graph view | 3,092 B | 4,096 B |
 | recovery | history, backup center, recovery, backup core | 26,160 B | 29,696 B |
@@ -129,6 +129,7 @@ paint belongs in a lazy route, with its CSS loaded alongside it.
 | 2026-10-01 | banner (new) | none | 3,072 B | New lazy route for `src/components/banner-picker.js` and its CSS; measured 2,181 B + 10% | Dave, 2026-10-01 (same approval) |
 | 2026-10-04 | shell | 83,968 B | 99,328 B | Phase 1 durable writes: atomic conditional storage, exact per-note save state, startup validation and basic recovery, automatic activation from both legacy backends, versioned schema migration and legacy-save capture must be available before editable startup. Final candidate (f64812d) measures 92,770 B; measured + 10% gives 100 KiB, so Dave's 97 KiB cap applies (7.1% headroom). Tried first: the 2026-10-01 split (banner picker and palette command list moved out), and keeping conflict review, archive export, refresh, recovery and other optional features in lazy routes; capture runs at every startup, so moving it to a lazy chunk would not reduce what first use downloads | Dave, 2026-10-04 (NF-DUR-BUDGET-01 = A) |
 | 2026-10-04 | precache | 243,712 B | 281,600 B | Same Phase 1 work; lazy splitting cannot reduce the complete offline cache. Final candidate (f64812d) measures 258,731 B; measured + 10% gives 278 KiB, so Dave's 275 KiB cap applies (8.8% headroom) | Dave, 2026-10-04 (NF-DUR-BUDGET-01 = A) |
+| 2026-12-06 | shell | 99,328 B | 100,352 B | Security update: DOMPurify 3.4.17 to 3.5.0 (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j) adds about 0.5 KiB to the shell, and `main` had 0.1 KiB of headroom. Measured 99,758 B with the update; 98 KiB leaves 594 B. marked and Vite updates are held so this raise covers the security fix only | Dave, 2026-12-06 ("Security only, 98 KiB") |
 
 ## Build budget history (policy v1, raw initial-shell ceiling, until 2026-09-26)
 
