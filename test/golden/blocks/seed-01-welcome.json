@@ -1,9 +1,9 @@
 {
   "slug": "seed-01-welcome",
   "title": "Welcome",
-  "source": "# Welcome to NoteForge 👋\n\nPrivate, offline Markdown notes with linked pages. No account, and your notes stay in your browser.\n\n## Try these\n- Write **markdown** — *italics*, `code`, lists, and:\n  - [ ] task checkboxes\n  - [x] that persist as text\n- Link notes with double brackets: [[Markdown Cheatsheet]]\n- Add #tags in the editor (see the chips above the text)\n- Open the 🕸️ graph to see how notes connect\n\n> Everything is saved to your browser automatically (IndexedDB) — no account, no server.\n\nType `/` anywhere for the block menu — try a **Divider** or a **Date**:\n\n---\n\n@date(2026-07-01)\n\nSee also: [[Wikilinks & Backlinks]] and [[Project Ideas]].",
+  "source": "# Welcome to NoteForge 👋\n\nThis is a local-first, markdown notes app inspired by Obsidian & Notion.\n\n## Try these\n- Write **markdown** — *italics*, `code`, lists, and:\n  - [ ] task checkboxes\n  - [x] that persist as text\n- Link notes with double brackets: [[Markdown Cheatsheet]]\n- Add #tags in the editor (see the chips above the text)\n- Open the 🕸️ graph to see how notes connect\n\n> Everything is saved to your browser automatically (IndexedDB) — no account, no server.\n\nType `/` anywhere for the block menu — try a **Divider** or a **Date**:\n\n---\n\n@date(2026-07-01)\n\nSee also: [[Wikilinks & Backlinks]] and [[Project Ideas]].",
   "roundTrip": false,
-  "serialized": "# Welcome to NoteForge 👋\n\nPrivate, offline Markdown notes with linked pages. No account, and your notes stay in your browser.\n\n## Try these\n\n- Write **markdown** — *italics*, `code`, lists, and:\n  - [ ] task checkboxes\n  - [x] that persist as text\n- Link notes with double brackets: [[Markdown Cheatsheet]]\n- Add #tags in the editor (see the chips above the text)\n- Open the 🕸️ graph to see how notes connect\n\n> Everything is saved to your browser automatically (IndexedDB) — no account, no server.\n\nType `/` anywhere for the block menu — try a **Divider** or a **Date**:\n\n---\n\n@date(2026-07-01)\n\nSee also: [[Wikilinks & Backlinks]] and [[Project Ideas]].",
+  "serialized": "# Welcome to NoteForge 👋\n\nThis is a local-first, markdown notes app inspired by Obsidian & Notion.\n\n## Try these\n\n- Write **markdown** — *italics*, `code`, lists, and:\n  - [ ] task checkboxes\n  - [x] that persist as text\n- Link notes with double brackets: [[Markdown Cheatsheet]]\n- Add #tags in the editor (see the chips above the text)\n- Open the 🕸️ graph to see how notes connect\n\n> Everything is saved to your browser automatically (IndexedDB) — no account, no server.\n\nType `/` anywhere for the block menu — try a **Divider** or a **Date**:\n\n---\n\n@date(2026-07-01)\n\nSee also: [[Wikilinks & Backlinks]] and [[Project Ideas]].",
   "blocks": [
     {
       "type": "heading",
@@ -14,7 +14,7 @@
     },
     {
       "type": "paragraph",
-      "text": "Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.",
+      "text": "This is a local-first, markdown notes app inspired by Obsidian & Notion.",
       "meta": {}
     },
     {

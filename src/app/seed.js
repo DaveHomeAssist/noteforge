@@ -8,7 +8,7 @@ export const sampleNotes = [
     banner: { type: 'gradient', value: 'linear-gradient(120deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%)', position: 50 },
     content: `# Welcome to NoteForge 👋
 
-Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.
+This is a local-first, markdown notes app inspired by Obsidian & Notion.
 
 ## Try these
 - Write **markdown** — *italics*, \`code\`, lists, and:

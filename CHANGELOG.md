@@ -12,8 +12,8 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 ### Changed
 - One description everywhere: "Private, offline Markdown notes with linked
   pages. No account, and your notes stay in your browser." The page title,
-  search and share descriptions, the install manifest and the Welcome sample
-  note now say the same thing. Existing notes are not changed.
+  search and share descriptions and the install manifest now say the same
+  thing.
 - Link previews use a PNG share image (`og-image.png`, 1200 by 630); most chat
   apps and social sites do not show SVG previews.
 - The GitHub Pages mirror shows a one-time notice that its notes are separate
