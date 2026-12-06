@@ -111,6 +111,9 @@ for (const theme of ['light', 'dark']) {
       await reload(page);
       await expect(page.locator('.editor:visible .editor__context-toggle')).toHaveCount(1);
       await expect(page.locator('.editor:visible .editor__context-toggle')).toHaveAttribute('aria-expanded', 'false');
+      // The split workspace is created on idle after app.ready, so wait for it
+      // before reading the primary pane.
+      await page.waitForFunction(() => window.app.editor?.editors?.primary, undefined, { timeout: TIMEOUT });
       expect(await page.evaluate(() => window.app.editor.editors.primary.currentId)).toBeNull();
     } finally {
       await context.close();
