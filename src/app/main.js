@@ -572,17 +572,20 @@ class App {
   #onMenuKeydown(e) {
     if (e.key === 'Tab') {
       this.#closeMenu();
+      this.el.menuBtn.focus();
       return;
     }
     moveMenuFocus(e, this.#menuItems());
   }
 
-  // Hiding the menu under its focused item would leave focus on a hidden node until
-  // the browser drops it to <body>; return it to the menu button instead.
   #closeMenu() {
-    const focused = this.el.menuDropdown.contains(document.activeElement);
+    const dropdown = this.el.menuDropdown;
+    if (!dropdown || dropdown.hidden) return;
+    // Focus the menu button before hiding. A focused item inside a hidden menu
+    // makes WebKit move focus to the body on a later frame, so a dismissed
+    // opening cannot treat that item as a stable return target.
+    if (dropdown.contains(document.activeElement)) this.el.menuBtn?.focus();
     this.#setMenuOpen(false);
-    if (focused) this.el.menuBtn.focus();
   }
 
   async #reviewStorage() {
@@ -1836,4 +1839,5 @@ class App {
 
 document.addEventListener('DOMContentLoaded', () => {
   window.app = new App();
+  if (location.hostname === 'davehomeassist.github.io') import('./mirror-notice.js').then((m) => m.showMirrorNotice());
 });

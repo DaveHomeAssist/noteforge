@@ -41,7 +41,7 @@ Required results:
 - Node cases meet or exceed the floor in `test/run-node-tests.mjs` with zero failures.
 - The in-page suite meets or exceeds the floor in `test/e2e/features.spec.mjs`, all eight smokes pass, and no test reports an unexpected `console.error`, `pageerror`, failed request, or HTTP 4xx/5xx.
 - The axe ratchet passes; if a count dropped, the lowered `test/e2e/a11y-baseline.json` is committed.
-- Screenshot baselines are compared by the CI `visual` job only (pinned Playwright container). An intended UI change regenerates them with `gh workflow run visual-baselines.yml --ref <branch>`, then `gh run download <id> -n visual-baselines -D test/e2e/__screenshots__`; review every changed image before committing.
+- Screenshot baselines are compared by the CI `visual` job only (pinned Playwright container). An intended UI change regenerates them with `gh workflow run visual-baselines.yml --ref <branch>`: on any branch but `main` the workflow commits the changed baselines back to that branch as `github-actions[bot]` (and still uploads them as the `visual-baselines` artifact). Review every changed image in the pull request diff. A commit made with the workflow token does not start CI, so push the next real commit (or have the PR author push one) before relying on the checks.
 - Local runs may use an installed Chrome (`PW_CHANNEL=chrome`) when reported. CI runs Playwright's Chromium.
 - The build completes without unexplained warnings.
 - Audit reports no high or critical vulnerability.

@@ -1,6 +1,34 @@
 # Changelog
 
-## Component clarity
+All notable changes to NoteForge are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are git tags
+on `main` and the live surfaces (systembydave.com/noteforge, the GitHub Pages
+mirror) carry the deployed commit in `<meta name="noteforge-build">`.
+
+## [Unreleased]
+
+## [1.3.0] - 2026-12-06
+
+### Changed
+- One description everywhere: "Private, offline Markdown notes with linked
+  pages. No account, and your notes stay in your browser." The page title,
+  search and share descriptions, the install manifest and newly loaded Welcome
+  sample notes now say the same thing. Existing notes are not changed.
+- Link previews use a PNG share image (`og-image.png`, 1200 by 630); most chat
+  apps and social sites do not show SVG previews.
+- The GitHub Pages mirror shows a one-time notice that its notes are separate
+  from systembydave.com/noteforge, with Export JSON and Import JSON as the way
+  to move them. The notice never appears on the main site.
+- The app hides itself when another page puts it in a frame. Both hosts are
+  GitHub Pages, which cannot send a `frame-ancestors` header.
+- The sitemap no longer carries a hand-written `lastmod` date that went stale.
+- Corrected the CSP comment in `vite.config.js`: remote images in notes do load
+  from their servers, so opening such a note is visible to that server.
+- The `visual-baselines` workflow now commits regenerated screenshot baselines
+  back to the branch it ran on (never `main`), so an intended UI change no
+  longer needs the artifact downloaded and copied by hand.
+
+### Component clarity
 
 - Grouped rail utilities with keyboard-visible labels, a compact hosted breadcrumb,
   and one desktop row for tabs and workspace actions.
@@ -11,14 +39,16 @@
 - Removed the repeated heading from newly loaded Project Ideas sample notes only.
 
 
-All notable changes to NoteForge are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are git tags
-on `main` and the live surfaces (systembydave.com/noteforge, the GitHub Pages
-mirror) carry the deployed commit in `<meta name="noteforge-build">`.
-
-## [Unreleased]
-
 ### Fixed
+- Import JSON no longer stores a numeric or otherwise non-text title or tag.
+  Numbers become text and other values are dropped, so search and tag filters
+  keep working after importing a hand-edited or third-party file.
+- The service worker keeps only the app's start page as the offline launch page.
+  Opening another file in the app's folder (an icon, the sitemap) can no longer
+  replace it.
+- Inline `style` attributes in note content are no longer rendered. A note could
+  use one to cover the whole app or load a remote image through CSS. The note's
+  text and source are unchanged; only the inline styling is not applied.
 - Optional feature failures now have accessible loading, cancellation and bounded
   recovery. Dismissed or superseded openings cannot appear later or steal focus.
 - Concurrent openings reuse feature loads and singleton dialogs. Explicit Quick

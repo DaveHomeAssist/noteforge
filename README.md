@@ -2,11 +2,15 @@
 
 [![Deploy](https://github.com/DaveHomeAssist/noteforge/actions/workflows/deploy.yml/badge.svg)](https://github.com/DaveHomeAssist/noteforge/actions/workflows/deploy.yml)
 
-**Live demo → https://systembydave.com/noteforge/** &nbsp;·&nbsp; mirror: https://davehomeassist.github.io/noteforge/
+**Live → https://systembydave.com/noteforge/**
 
-A local-first personal notes app inspired by Obsidian & Notion. Markdown notes
-with `[[wikilinks]]`, automatic backlinks, tags, full-text search, a link graph,
-and dark mode — all stored in your browser, no backend required.
+Private, offline Markdown notes with linked pages. No account, and your notes
+stay in your browser. Markdown notes with `[[wikilinks]]`, automatic backlinks,
+tags, full-text search, a link graph, and dark mode, with no backend.
+
+The same build is also served from GitHub Pages. That copy is a separate site
+with its own notes in browser storage; it shows a notice pointing to the main
+copy, and Export JSON and Import JSON move notes between the two.
 
 ## Features
 

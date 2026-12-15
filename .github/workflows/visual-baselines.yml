@@ -2,10 +2,13 @@ name: Visual baselines
 
 # Regenerates the screenshot baselines (test/e2e/visual.spec.mjs) on any branch
 # after an intended UI change, in the same Playwright image the `visual` CI job
-# compares in. Download the `visual-baselines` artifact, review the images, copy
-# them into test/e2e/__screenshots__/, and commit:
+# compares in, and commits the changed images back to that branch so nobody has
+# to download and copy them by hand:
 #   gh workflow run visual-baselines.yml --ref <branch>
-#   gh run download <run-id> -n visual-baselines -D test/e2e/__screenshots__
+# It refuses to commit to main. Review the images in the pull request diff. The
+# commit is made with the workflow token, so it does not start CI by itself;
+# the next push to the branch runs the checks against the new baselines. The
+# images are also uploaded as the `visual-baselines` artifact.
 on:
   workflow_dispatch:
 
@@ -27,12 +30,19 @@ jobs:
   render:
     needs: playwright-version
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
     env:
       NOTEFORGE_VISUAL: "1"
       NOTEFORGE_BUILD_SHA: ${{ github.sha }}
     steps:
+      # actions/checkout needs git in the container to create a real clone,
+      # which the commit step below pushes from.
+      - name: Ensure git
+        run: command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git >/dev/null)
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -54,3 +64,22 @@ jobs:
           name: visual-baselines
           path: test/e2e/__screenshots__/
           retention-days: 7
+
+      # Commit only test/e2e/__screenshots__/, only off main, and only when an
+      # image changed.
+      - name: Commit changed baselines to the branch
+        if: github.ref_name != 'main' && startsWith(github.ref, 'refs/heads/')
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git add -A test/e2e/__screenshots__/
+          if git diff --cached --quiet; then
+            echo "Baselines unchanged; nothing to commit."
+            exit 0
+          fi
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Regenerate visual baselines (visual-baselines workflow run $GITHUB_RUN_ID)"
+          git push origin "HEAD:refs/heads/$BRANCH"
