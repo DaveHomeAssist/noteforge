@@ -851,12 +851,15 @@ export class NotionImportDialog {
             result.columns +
             ' columns.',
         ),
-        result.warnings.length > 0 &&
-          h(
-            'ul',
-            {},
-            result.warnings.map((w) => h('li', {}, w)),
-          ),
+        ...(result.warnings.length > 0
+          ? [
+              h(
+                'ul',
+                {},
+                result.warnings.map((w) => h('li', {}, w)),
+              ),
+            ]
+          : []),
       );
       this.announce('Imported ' + result.title + ': ' + result.created + ' rows created.');
       this.onImported(result);

@@ -378,7 +378,9 @@ export async function importNotionDatabase(db, { csv, files = [], title = '', so
   const used = new Set();
 
   for (const record of records) {
-    const rowTitle = String(record[titleColumn] ?? '').trim();
+    const rowTitle = String(record[titleColumn] ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!rowTitle) {
       summary.skipped++;
       warnings.push('Skipped a row with an empty ' + titleColumn + '.');

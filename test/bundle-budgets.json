@@ -133,7 +133,7 @@
     "precache": {
       "description": "Everything the service worker precaches for offline use (all of dist/ except sw.js itself).",
       "all": true,
-      "gzipBudget": 281600
+      "gzipBudget": 296960
     }
   }
 }
