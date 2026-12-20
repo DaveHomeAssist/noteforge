@@ -7,6 +7,20 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
+### Added
+- Collections (Sprint 1 checkpoint): notes can form a collection shown as a
+  table or a board, with saved views. Open it from the command palette with
+  "Open collections".
+- "Import Notion database (CSV)" in the command palette turns a Notion database
+  export (CSV, plus optional Markdown pages) into a collection: one note per
+  row, the row's properties in frontmatter, and Notion links rewritten as
+  wikilinks. The import runs in the browser; nothing is uploaded.
+- All Collections code loads on first use, so the app shell does not grow. The
+  offline precache budget rose from 275 KiB to 290 KiB to hold it (approved
+  2026-12-20).
+
 ### Fixed
 - Activating a menu item that opens a lazy feature (Backup, Palette, Settings)
   returns focus to the visible menu button instead of leaving it on the hidden
