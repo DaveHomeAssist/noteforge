@@ -24,7 +24,7 @@
     "icons": "node scripts/build-icons.mjs"
   },
   "dependencies": {
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.0",
     "marked": "^18.1.0",
     "yaml": "2.9.1"
   },

@@ -15,8 +15,6 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 ### Security
 - Vite 8.3.5 to 8.3.7 for its security fix (#58). `package.json` now requires
   at least 8.3.7 so a fresh install cannot resolve the vulnerable range.
-- DOMPurify 3.5.0 to 3.5.2 (upstream sanitizer fixes, including the 3.5.1
-  root, whole-document and `IN_PLACE` fixes).
 
 ### Changed
 - `actions/setup-node` 7.1.0 to 7.2.0 in both workflows (#56).
@@ -25,6 +23,10 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
   the durability suite on 1.65.1 and 1.65.2 (`Page crashed` during the axe
   check in `conflict-recovery.spec.mjs`), so Playwright stays at 1.64.1 until
   a release passes the full suite. Remove the ignore rule to retry.
+- DOMPurify stays at 3.5.0, which carries the December security fixes.
+  3.5.1 and 3.5.2 are bug-fix releases that put the shell 0.5 KiB over its
+  98 KiB budget (98.5 KiB measured on 2026-12-20), so they wait for a shell
+  size reduction or an approved budget change.
 - Agent rules (`AGENTS.md`) point at the ops-hub rulebook URL and state the
   delivery rule: push to `main` when CI is green, no open pull requests.
 
