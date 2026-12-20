@@ -1,0 +1,867 @@
+import * as niModule from '../utils/notion-import.js';
+// Collections main-area view: saved Table and Board views over a collection's
+// child notes, plus the Notion CSV / Markdown import dialog. Lazy chunk: loaded
+// only when a collection is opened or an import starts.
+
+import css from './collection-view.css?inline';
+if (!document.getElementById('cv-css')) {
+  const st = document.createElement('style');
+  st.id = 'cv-css';
+  st.textContent = css;
+  document.head.append(st);
+}
+import { MainViewHost, createMainViewSection } from './main-view.js';
+import { Modal } from './modal.js';
+import {
+  NO_VALUE,
+  TITLE_COLUMN,
+  applyView,
+  cellValue,
+  collectionMembers,
+  columnFor,
+  createRow,
+  createView,
+  groupRows,
+  isComputed,
+  isEmptyValue,
+  linkLabel,
+  listCollections,
+  moveRowToGroup,
+  readCollection,
+  setRowCell,
+  text,
+  updateView,
+  visibleColumns,
+} from '../utils/collections.js';
+
+const OPS = [
+  ['equals', 'is'],
+  ['not_equals', 'is not'],
+  ['contains', 'contains'],
+  ['not_empty', 'is not empty'],
+  ['empty', 'is empty'],
+];
+const GROUPABLE = ['select', 'status', 'multi-select', 'boolean'];
+
+/** Tiny hyperscript: h('button', {onclick, class: 'x'}, 'text', child). */
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value == null || value === false) continue;
+    if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else el.setAttribute(key, value === true ? '' : String(value));
+  }
+  for (const child of children.flat(Infinity)) if (child != null && child !== false) el.append(child);
+  return el;
+}
+const opt = (value, label, selected) => h('option', { value, selected: selected && value === selected }, label);
+const options = (names, selected) => names.map((n) => opt(n, n, selected ?? ''));
+
+function valueNodes(value, column) {
+  if (column.type === 'boolean') return [value === true ? '✓' : ''];
+  if (Array.isArray(value)) return value.map((entry) => h('span', { class: 'cv-chip' }, linkLabel(entry)));
+  if (isEmptyValue(value)) return [];
+  if (column.type === 'select' || column.type === 'status')
+    return [h('span', { class: 'cv-chip cv-chip--' + column.type }, String(value))];
+  if (column.type === 'url' && /^https?:\/\//i.test(String(value)))
+    return [
+      h('a', { href: value, target: '_blank', rel: 'noopener noreferrer', 'data-external': true }, String(value)),
+    ];
+  return [text(value)];
+}
+
+export class CollectionView {
+  constructor(db, host) {
+    this.db = db;
+    this.host = host;
+    this.title = h('h2', { class: 'modal__title', id: 'collection-view-title' }, 'Collections');
+    this.subtitle = h('p', { class: 'muted' });
+    this.toolbar = h('div', { class: 'cv__toolbar' });
+    this.filtersEl = h('div', { class: 'cv__filters', hidden: true });
+    this.body = h('div', { class: 'cv__body', tabindex: '-1' });
+    this.status = h('span', { role: 'status', 'aria-live': 'polite' });
+    this.section = createMainViewSection({
+      id: 'collection-view',
+      view: 'collections',
+      labelledBy: 'collection-view-title',
+      html: '',
+    });
+    this.section.append(
+      h(
+        'div',
+        { class: 'main-view__page cv' },
+        h(
+          'header',
+          { class: 'modal__header' },
+          h('div', {}, this.title, this.subtitle),
+          h(
+            'button',
+            { type: 'button', class: 'btn btn--ghost', 'data-close': true, 'aria-label': 'Close collections' },
+            '✕',
+          ),
+        ),
+        this.toolbar,
+        this.filtersEl,
+        this.body,
+        h(
+          'footer',
+          { class: 'cv__footer' },
+          this.status,
+          h('button', { type: 'button', class: 'btn btn--ghost', 'data-close': true }, 'Close'),
+        ),
+      ),
+    );
+    this.host$ = new MainViewHost(this.section, { view: 'collections', initialFocus: () => this.body });
+    this.collectionId = null;
+    this.viewId = null;
+    this.draft = null;
+    this.showFilters = false;
+    this.editing = false;
+    this.token = 0;
+    db.subscribe(() => {
+      if (this.open && !this.editing) void this.render();
+    });
+    this.body.addEventListener('dragover', (e) => {
+      if (e.target.closest('[data-group]')) e.preventDefault();
+    });
+    this.body.addEventListener('drop', (e) => {
+      const group = e.target.closest('[data-group]');
+      const rowId = e.dataTransfer.getData('text/plain');
+      if (group && rowId) {
+        e.preventDefault();
+        void this.#move(rowId, group.dataset.group);
+      }
+    });
+  }
+
+  get open() {
+    return this.host$.isOpen;
+  }
+
+  async show(collectionId = null, viewId = null) {
+    this.collectionId = collectionId;
+    this.viewId = viewId;
+    this.draft = null;
+    this.host.flushDrafts?.();
+    this.host$.open();
+    await this.render();
+  }
+
+  async render() {
+    const token = ++this.token;
+    const collection = this.collectionId ? await readCollection(this.db.getNote(this.collectionId)) : null;
+    if (token !== this.token) return;
+    this.toolbar.replaceChildren();
+    this.filtersEl.replaceChildren();
+    this.body.replaceChildren();
+    if (!collection) return this.#renderIndex();
+    const { rows, views } = await collectionMembers(this.db, collection.id);
+    const saved = views.find((view) => view.id === this.viewId) || null;
+    const base = saved || {
+      id: null,
+      title: 'All rows',
+      type: 'table',
+      filters: [],
+      sorts: [],
+      groupBy: null,
+      columns: null,
+    };
+    const view = { ...base, ...(this.draft || {}) };
+    if (token !== this.token) return;
+    this.state = { collection, rows, view };
+    const shown = applyView(rows, view, collection);
+    const columns = visibleColumns(collection, view);
+    this.title.textContent = collection.title;
+    this.subtitle.textContent = shown.length + ' of ' + rows.length + ' rows · ' + view.title;
+    const pick = (id, viewId) => {
+      this.collectionId = id;
+      this.viewId = viewId;
+      this.draft = null;
+      void this.render();
+    };
+    const collections = await listCollections(this.db);
+    this.toolbar.append(
+      h(
+        'label',
+        { class: 'cv__pick' },
+        'Collection ',
+        h(
+          'select',
+          { onchange: (e) => pick(e.target.value, null) },
+          collections.map((c) => opt(c.id, c.title, collection.id)),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'cv__tabs', role: 'tablist', 'aria-label': 'Saved views' },
+        [{ id: null, title: 'All rows', type: 'table' }, ...views].map((v) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'tab',
+              class: 'cv__tab',
+              'aria-selected': String((v.id || null) === (view.id || null)),
+              onclick: () => pick(collection.id, v.id),
+            },
+            (v.type === 'board' ? '▥ ' : '') + v.title,
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'cv__actions' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn--ghost',
+            'aria-expanded': String(this.showFilters),
+            onclick: () => {
+              this.showFilters = !this.showFilters;
+              void this.render();
+            },
+          },
+          'Filter & sort' +
+            (view.filters.length + view.sorts.length ? ' (' + (view.filters.length + view.sorts.length) + ')' : ''),
+        ),
+        view.type === 'table' &&
+          h(
+            'details',
+            { class: 'cv__columns', open: this.columnsOpen },
+            h(
+              'summary',
+              { class: 'btn btn--ghost' },
+              'Columns (' + (columns.length - 1) + '/' + collection.schema.length + ')',
+            ),
+            h(
+              'div',
+              { class: 'cv__columns-list' },
+              collection.schema.map((c) =>
+                h(
+                  'label',
+                  {},
+                  h('input', {
+                    type: 'checkbox',
+                    checked: columns.includes(c.name),
+                    onchange: (e) => this.#toggleColumn(c.name, e.target.checked),
+                  }),
+                  ' ' + c.name,
+                ),
+              ),
+            ),
+          ),
+        h(
+          'button',
+          { type: 'button', class: 'btn btn--ghost', onclick: () => void this.#saveView() },
+          view.id ? 'Save view' : 'Save as view',
+        ),
+        h('button', { type: 'button', class: 'btn btn--primary', onclick: () => void this.#newRow() }, '+ New row'),
+      ),
+    );
+    this.filtersEl.hidden = !this.showFilters;
+    if (this.showFilters) this.#renderFilters(collection, view);
+    if (view.type === 'board') this.#renderBoard(collection, view, shown);
+    else this.#renderTable(collection, view, shown, columns);
+  }
+
+  async #renderIndex() {
+    const collections = await listCollections(this.db);
+    this.title.textContent = 'Collections';
+    this.subtitle.textContent = collections.length + ' collections';
+    this.filtersEl.hidden = true;
+    this.state = null;
+    this.body.append(
+      collections.length
+        ? h(
+            'ul',
+            { class: 'cv__index' },
+            collections.map((c) =>
+              h(
+                'li',
+                {},
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'cv__index-item',
+                    onclick: () => {
+                      this.collectionId = c.id;
+                      this.viewId = null;
+                      void this.render();
+                    },
+                  },
+                  h('strong', {}, c.title),
+                  h(
+                    'span',
+                    { class: 'muted' },
+                    c.schema.length + ' columns · ' + this.db.childrenOf(c.id).length + ' notes',
+                  ),
+                ),
+              ),
+            ),
+          )
+        : h('p', { class: 'muted cv__empty' }, 'No collections yet. Import a Notion database CSV to create one.'),
+    );
+  }
+
+  #draftView() {
+    const { view } = this.state;
+    this.draft ||= {
+      type: view.type,
+      filters: structuredClone(view.filters),
+      sorts: structuredClone(view.sorts),
+      groupBy: view.groupBy,
+      columns: view.columns ? [...view.columns] : null,
+    };
+    return this.draft;
+  }
+
+  #renderFilters(collection, view) {
+    const names = [TITLE_COLUMN, ...collection.schema.map((c) => c.name)];
+    const change = (fn) => (e) => {
+      fn(this.#draftView(), e.target.value);
+      void this.render();
+    };
+    this.filtersEl.append(
+      ...view.filters.map((f, i) =>
+        h(
+          'div',
+          { class: 'cv__filter', 'data-filter': i },
+          h(
+            'select',
+            { 'aria-label': 'Filter property', onchange: change((d, v) => (d.filters[i].property = v)) },
+            options(names, f.property),
+          ),
+          h(
+            'select',
+            { 'aria-label': 'Filter condition', onchange: change((d, v) => (d.filters[i].op = v)) },
+            OPS.map(([op, label]) => opt(op, label, f.op)),
+          ),
+          h('input', {
+            type: 'text',
+            'aria-label': 'Filter value',
+            placeholder: 'Value, or a, b for any of',
+            value: f.values.join(', '),
+            disabled: f.op === 'empty' || f.op === 'not_empty',
+            onchange: change(
+              (d, v) =>
+                (d.filters[i].values = v
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)),
+            ),
+          }),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn--ghost',
+              'aria-label': 'Remove filter',
+              onclick: change((d) => d.filters.splice(i, 1)),
+            },
+            '✕',
+          ),
+        ),
+      ),
+      ...view.sorts.map((s, i) =>
+        h(
+          'div',
+          { class: 'cv__filter', 'data-sort': i },
+          h('span', { class: 'muted' }, 'Sort'),
+          h(
+            'select',
+            { 'aria-label': 'Sort property', onchange: change((d, v) => (d.sorts[i].property = v)) },
+            options(names, s.property),
+          ),
+          h(
+            'select',
+            { 'aria-label': 'Sort direction', onchange: change((d, v) => (d.sorts[i].direction = v)) },
+            opt('asc', 'Ascending', s.direction),
+            opt('desc', 'Descending', s.direction),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn--ghost',
+              'aria-label': 'Remove sort',
+              onclick: change((d) => d.sorts.splice(i, 1)),
+            },
+            '✕',
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'cv__filter-actions' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn--ghost',
+            onclick: change((d) =>
+              d.filters.push({ property: collection.schema[0]?.name || TITLE_COLUMN, op: 'equals', values: [] }),
+            ),
+          },
+          '+ Filter',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn--ghost',
+            onclick: change((d) => d.sorts.push({ property: TITLE_COLUMN, direction: 'asc' })),
+          },
+          '+ Sort',
+        ),
+        h(
+          'label',
+          {},
+          'View type ',
+          h(
+            'select',
+            { onchange: change((d, v) => (d.type = v)) },
+            opt('table', 'Table', view.type),
+            opt('board', 'Board', view.type),
+          ),
+        ),
+        h(
+          'label',
+          {},
+          'Group by ',
+          h(
+            'select',
+            { onchange: change((d, v) => (d.groupBy = v || null)) },
+            h('option', { value: '' }, 'None'),
+            options(
+              collection.schema.filter((c) => GROUPABLE.includes(c.type)).map((c) => c.name),
+              view.groupBy ?? '',
+            ),
+          ),
+        ),
+        this.draft && h('span', { class: 'muted' }, 'Unsaved view changes'),
+      ),
+    );
+  }
+
+  #toggleColumn(name, checked) {
+    const { collection, view } = this.state;
+    const current = visibleColumns(collection, view);
+    const next = checked ? [...current, name] : current.filter((n) => n !== name);
+    const ordered = collection.schema.map((c) => c.name).filter((n) => next.includes(n));
+    this.#draftView().columns = ordered.length === collection.schema.length ? null : ordered;
+    this.columnsOpen = true;
+    void this.render().then(() => {
+      this.columnsOpen = false;
+    });
+  }
+
+  #openNote(id) {
+    this.host$.close();
+    this.host.openNote(id);
+  }
+
+  #renderTable(collection, view, rows, columns) {
+    const table = h(
+      'table',
+      { class: 'cv__table' },
+      h('caption', { class: 'sr-only' }, view.title),
+      h(
+        'thead',
+        {},
+        h(
+          'tr',
+          {},
+          h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Open')),
+          columns.map((name) => {
+            const sort = view.sorts[0]?.property === name ? view.sorts[0] : null;
+            return h(
+              'th',
+              { scope: 'col', 'aria-sort': sort ? (sort.direction === 'desc' ? 'descending' : 'ascending') : 'none' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'cv__sort',
+                  onclick: () => {
+                    this.#draftView().sorts = [
+                      { property: name, direction: sort?.direction === 'asc' ? 'desc' : 'asc' },
+                    ];
+                    void this.render();
+                  },
+                },
+                name + (sort ? (sort.direction === 'desc' ? ' ↓' : ' ↑') : ''),
+              ),
+            );
+          }),
+        ),
+      ),
+      h(
+        'tbody',
+        {},
+        rows.length
+          ? rows.map((row) =>
+              h(
+                'tr',
+                { 'data-row': row.id },
+                h(
+                  'td',
+                  {},
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn btn--ghost cv__open',
+                      'aria-label': 'Open ' + row.title,
+                      onclick: () => this.#openNote(row.id),
+                    },
+                    '↗',
+                  ),
+                ),
+                columns.map((name) => {
+                  const column = columnFor(collection, name);
+                  const value = cellValue(row, name);
+                  const readonly = isComputed(column) || row.invalid;
+                  return h(
+                    'td',
+                    {
+                      class: 'cv__cell' + (readonly ? ' cv__cell--ro' : ''),
+                      'data-col': name,
+                      tabindex: readonly ? null : '0',
+                      'aria-label': name + ' of ' + row.title + ': ' + (text(value) || 'empty'),
+                      onclick: (e) => !e.target.closest('[data-external]') && this.#startEdit(e.currentTarget),
+                      onkeydown: (e) => {
+                        if (!this.editing && (e.key === 'Enter' || e.key === 'F2')) {
+                          e.preventDefault();
+                          this.#startEdit(e.currentTarget);
+                        }
+                      },
+                    },
+                    valueNodes(value, column),
+                    isComputed(column) &&
+                      h('span', { class: 'cv__computed', title: 'Computed column (read-only)' }, ' ƒ'),
+                  );
+                }),
+              ),
+            )
+          : h('tr', {}, h('td', { colspan: columns.length + 1, class: 'muted' }, 'No rows match this view.')),
+      ),
+    );
+    this.body.append(h('div', { class: 'cv__scroll' }, table));
+  }
+
+  #groupBy(collection, view) {
+    return view.groupBy || collection.schema.find((c) => c.type === 'status' || c.type === 'select')?.name;
+  }
+
+  #renderBoard(collection, view, rows) {
+    const groupBy = this.#groupBy(collection, view);
+    if (!groupBy) {
+      this.body.append(h('p', { class: 'muted cv__empty' }, 'Choose a Group by property in Filter & sort.'));
+      return;
+    }
+    const cardColumns = (view.columns?.length ? view.columns : collection.schema.map((c) => c.name))
+      .filter((name) => name !== groupBy && name !== TITLE_COLUMN)
+      .slice(0, view.columns?.length ? undefined : 3);
+    const groups = groupRows(rows, groupBy, collection);
+    this.body.append(
+      h(
+        'div',
+        { class: 'cv__board', 'aria-label': 'Board grouped by ' + groupBy },
+        groups.map((group) =>
+          h(
+            'section',
+            { class: 'cv__group', 'data-group': group.value, 'aria-label': group.label },
+            h(
+              'h3',
+              { class: 'cv__group-title' },
+              group.label + ' ',
+              h('span', { class: 'muted' }, String(group.rows.length)),
+            ),
+            group.rows.map((row) =>
+              h(
+                'article',
+                {
+                  class: 'cv__card',
+                  draggable: 'true',
+                  'data-card': row.id,
+                  ondragstart: (e) => {
+                    e.dataTransfer.setData('text/plain', row.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                  },
+                },
+                h(
+                  'button',
+                  { type: 'button', class: 'cv__card-title', onclick: () => this.#openNote(row.id) },
+                  row.title,
+                ),
+                cardColumns
+                  .filter((name) => !isEmptyValue(cellValue(row, name)))
+                  .map((name) =>
+                    h(
+                      'div',
+                      { class: 'cv__card-field' },
+                      h('span', { class: 'muted' }, name + ' '),
+                      valueNodes(cellValue(row, name), columnFor(collection, name)),
+                    ),
+                  ),
+                h(
+                  'label',
+                  { class: 'cv__move' },
+                  h('span', { class: 'sr-only' }, 'Move ' + row.title + ' to'),
+                  h(
+                    'select',
+                    { onchange: (e) => void this.#move(row.id, e.target.value) },
+                    groups.map((g) => opt(g.value, g.label, group.value)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- editing -----------------------------------------------------------
+
+  #startEdit(cell) {
+    if (this.editing || cell.classList.contains('cv__cell--ro')) return;
+    const rowId = cell.closest('[data-row]').dataset.row;
+    const name = cell.dataset.col;
+    const { collection, rows } = this.state;
+    const row = rows.find((r) => r.id === rowId);
+    const column = columnFor(collection, name);
+    const value = cellValue(row, name);
+    if (column.type === 'boolean') {
+      void this.#commit(rowId, column, value !== true);
+      return;
+    }
+    let input;
+    if (column.type === 'select' || column.type === 'status') {
+      const names = [...new Set([...column.options, ...(column.groups || []).flatMap((g) => g.options)])];
+      if (value && !names.includes(String(value))) names.push(String(value));
+      input = h('select', {}, h('option', { value: '' }), options(names, value == null ? '' : String(value)));
+    } else {
+      input = h('input', {
+        type: column.type === 'date' ? 'date' : column.type === 'number' ? 'number' : 'text',
+        step: column.type === 'number' ? 'any' : null,
+        value: Array.isArray(value) ? value.map(linkLabel).join(', ') : value == null ? '' : String(value),
+      });
+    }
+    input.className = 'cv__editor';
+    input.setAttribute('aria-label', 'Edit ' + name + ' of ' + row.title);
+    const original = input.value;
+    this.editing = true;
+    cell.replaceChildren(input);
+    input.focus();
+    if (input.select && input.type !== 'date') input.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      this.editing = false;
+      if (save && input.value !== original) void this.#commit(rowId, column, input.value);
+      else void this.render();
+    };
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(false);
+      }
+    });
+    if (input.tagName === 'SELECT') input.addEventListener('change', () => finish(true));
+  }
+
+  async #commit(rowId, column, value) {
+    try {
+      await setRowCell(this.db, rowId, column, value, { flushDrafts: this.host.flushDrafts });
+      this.host.refreshEditor?.(rowId);
+      this.status.textContent = 'Saved ' + column.name + '.';
+    } catch (error) {
+      this.status.textContent = error.message;
+    }
+    await this.render();
+  }
+
+  async #move(rowId, value) {
+    const { collection, view } = this.state;
+    try {
+      await moveRowToGroup(
+        this.db,
+        rowId,
+        this.#groupBy(collection, view),
+        value === NO_VALUE ? null : value,
+        collection,
+        {
+          flushDrafts: this.host.flushDrafts,
+        },
+      );
+      this.host.refreshEditor?.(rowId);
+      this.status.textContent = 'Moved to ' + (value === NO_VALUE ? 'No value' : value) + '.';
+    } catch (error) {
+      this.status.textContent = error.message;
+    }
+    await this.render();
+  }
+
+  async #newRow() {
+    this.host.flushDrafts?.();
+    const row = await createRow(this.db, this.collectionId, { title: 'Untitled' });
+    this.status.textContent = 'Added ' + row.title + '.';
+    await this.render();
+    const cell = this.body.querySelector('[data-row="' + CSS.escape(row.id) + '"] .cv__cell');
+    if (cell) this.#startEdit(cell);
+    else this.#openNote(row.id);
+  }
+
+  async #saveView() {
+    const { view, collection } = this.state;
+    const definition = {
+      type: view.type,
+      filters: view.filters,
+      sorts: view.sorts,
+      groupBy: view.groupBy,
+      columns: view.columns,
+    };
+    try {
+      if (view.id) {
+        await updateView(this.db, view.id, definition, { flushDrafts: this.host.flushDrafts });
+        this.status.textContent = 'Saved view ' + view.title + '.';
+      } else {
+        const name = window.prompt('Name this view', view.type === 'board' ? 'Board' : 'Table view');
+        if (!name) return;
+        const created = await createView(this.db, collection.id, { ...definition, title: name.trim() || 'View' });
+        this.viewId = created.id;
+        this.status.textContent = 'Saved view ' + created.title + '.';
+      }
+      this.draft = null;
+    } catch (error) {
+      this.status.textContent = error.message;
+    }
+    await this.render();
+  }
+}
+
+// --- Notion import dialog -------------------------------------------------
+
+export class NotionImportDialog {
+  constructor(db, { onImported = () => {}, announce = () => {} } = {}) {
+    this.db = db;
+    this.onImported = onImported;
+    this.announce = announce;
+    this.csv = h('input', { type: 'file', accept: '.csv,text/csv', required: true });
+    this.md = h('input', { type: 'file', accept: '.md,.markdown,text/markdown', multiple: true });
+    this.name = h('input', { type: 'text', placeholder: 'Defaults to the CSV file name' });
+    this.summary = h('div', { class: 'cv-import__summary', role: 'status', 'aria-live': 'polite' });
+    this.overlay = h(
+      'div',
+      { class: 'modal', id: 'notion-import-overlay', hidden: true },
+      h('div', { class: 'modal__backdrop', 'data-close': true }),
+      h(
+        'div',
+        {
+          class: 'modal__panel cv-import',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'notion-import-title',
+          tabindex: '-1',
+        },
+        h(
+          'header',
+          { class: 'modal__header' },
+          h(
+            'div',
+            {},
+            h('h2', { class: 'modal__title', id: 'notion-import-title' }, 'Import Notion database'),
+            h(
+              'p',
+              { class: 'muted' },
+              'A database CSV export, plus optional exported Markdown pages. Everything stays in this browser.',
+            ),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'btn btn--ghost', 'data-close': true, 'aria-label': 'Close import' },
+            '✕',
+          ),
+        ),
+        h(
+          'form',
+          { class: 'cv-import__form', onsubmit: (e) => void this.#submit(e) },
+          h('label', {}, 'Database CSV', this.csv),
+          h('label', {}, 'Markdown pages (optional)', this.md),
+          h('label', {}, 'Collection name (optional)', this.name),
+          h(
+            'div',
+            { class: 'cv-import__actions' },
+            h('button', { type: 'submit', class: 'btn btn--primary' }, 'Import'),
+            h('button', { type: 'button', class: 'btn btn--ghost', 'data-close': true }, 'Cancel'),
+          ),
+        ),
+        this.summary,
+      ),
+    );
+    document.body.append(this.overlay);
+    this.modal = new Modal(this.overlay, { initialFocus: () => this.csv });
+  }
+
+  show() {
+    this.summary.replaceChildren();
+    this.modal.open();
+  }
+
+  async #submit(event) {
+    event.preventDefault();
+    const csvFile = this.csv.files[0];
+    if (!csvFile) return;
+    this.summary.textContent = 'Importing…';
+    try {
+      const { importNotionDatabase } = niModule;
+      const files = await Promise.all(
+        [...this.md.files].map(async (file) => ({ name: file.name, text: await file.text() })),
+      );
+      const result = await importNotionDatabase(this.db, {
+        csv: await csvFile.text(),
+        files,
+        title: this.name.value.trim(),
+        source: csvFile.name,
+      });
+      this.lastResult = result;
+      this.summary.replaceChildren(
+        h(
+          'p',
+          {},
+          h('strong', {}, result.title),
+          ': ' +
+            result.created +
+            ' created, ' +
+            result.updated +
+            ' updated, ' +
+            result.skipped +
+            ' skipped, ' +
+            result.bodies +
+            ' page bodies, ' +
+            result.columns +
+            ' columns.',
+        ),
+        result.warnings.length > 0 &&
+          h(
+            'ul',
+            {},
+            result.warnings.map((w) => h('li', {}, w)),
+          ),
+      );
+      this.announce('Imported ' + result.title + ': ' + result.created + ' rows created.');
+      this.onImported(result);
+    } catch (error) {
+      this.summary.textContent = 'Import failed: ' + error.message;
+    }
+  }
+}

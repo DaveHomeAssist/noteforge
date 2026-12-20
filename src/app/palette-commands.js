@@ -146,6 +146,20 @@ export function buildCommands(ctx) {
       icon: 'link',
       run: () => ctx.showLinkReport(),
     },
+    {
+      id: 'collections',
+      title: 'Open collections',
+      hint: 'Tables and boards',
+      icon: 'table',
+      run: () => void import('./collections.js').then((m) => m.openForNote(app.currentId)),
+    },
+    {
+      id: 'notion-import',
+      title: 'Import Notion database (CSV)',
+      hint: 'Collections',
+      icon: 'upload',
+      run: () => void import('./collections.js').then((m) => m.openNotionImport()),
+    },
     { id: 'export', title: 'Export notes as JSON', hint: 'Data', icon: 'download', run: () => ctx.export() },
     {
       id: 'import',

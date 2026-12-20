@@ -64,6 +64,8 @@ export class Phase5Controller {
     setTransclusionRenderer(createTransclusionRenderer());
     editor?.enablePhase5?.(createBlockEditorPhase5Enhancer());
     this.ready = this.reconcileAliases();
+    // Collections: sidebar list and the editor's "Open as collection" button (lazy chunk).
+    void import('./collections.js').then((m) => m.installCollections()).catch(() => {});
   }
 
   destroy() {
