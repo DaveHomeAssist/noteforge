@@ -27,6 +27,10 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
   3.5.1 and 3.5.2 are bug-fix releases that put the shell 0.5 KiB over its
   98 KiB budget (98.5 KiB measured on 2026-12-20), so they wait for a shell
   size reduction or an approved budget change.
+- Vite 8.3.7 to 8.4.4 and Biome 2.6.9 to 2.6.11, taken from Dependabot
+  PR 61. marked stays at 18.1.0: 18.4.2 with Vite 8.4.4 measured the shell at
+  102.1 KiB against its 98 KiB budget. Lucide icons stay at 1.82.0: a newer
+  set needs a regenerated icon sprite and new screenshot baselines.
 - Agent rules (`AGENTS.md`) point at the ops-hub rulebook URL and state the
   delivery rule: push to `main` when CI is green, no open pull requests.
 
