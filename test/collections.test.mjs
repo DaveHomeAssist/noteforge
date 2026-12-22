@@ -6,24 +6,31 @@ import {
   MAX_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   TITLE_COLUMN,
+  VIEW_TYPES,
   VIRTUAL_THRESHOLD,
   applyView,
+  calendarMonth,
+  dateColumns,
   collectionMembers,
   columnFor,
   createCollection,
   createRow,
   createView,
   groupRows,
+  hasMarker,
   listCollections,
   locateNote,
   moveRowToGroup,
   readCollection,
+  readRow,
   readView,
   readWidths,
   reorderColumns,
   shiftColumn,
   setRowCell,
+  parseIsoDay,
   starterViews,
+  timelineLayout,
   updateView,
   virtualWindow,
   visibleColumns,
@@ -65,8 +72,16 @@ const fm = async (note) => (await parseFrontmatter(note.content)).properties;
 // --- fixtures ------------------------------------------------------------
 
 const GROKBOTS_SCHEMA = [
-  { name: 'Lifecycle', type: 'select', options: ['Active', 'Paused', 'Retired'] },
-  { name: 'Profile Status', type: 'select', options: ['Current', 'Needs review', 'Update needed'] },
+  {
+    name: 'Lifecycle',
+    type: 'select',
+    options: ['Active', 'Paused', 'Retired'],
+  },
+  {
+    name: 'Profile Status',
+    type: 'select',
+    options: ['Current', 'Needs review', 'Update needed'],
+  },
   { name: 'Owner', type: 'text' },
   { name: 'Lane', type: 'multi-select', options: ['FMP', 'NoteForge', 'AV'] },
   { name: 'Last Reviewed', type: 'date' },
@@ -81,11 +96,19 @@ const GROKBOTS_ROWS = [
 ];
 
 async function grokbotsFixture(db) {
-  const parent = await createCollection(db, { title: 'DB | Grokbots', schema: GROKBOTS_SCHEMA });
+  const parent = await createCollection(db, {
+    title: 'DB | Grokbots',
+    schema: GROKBOTS_SCHEMA,
+  });
   for (const [title, lifecycle, profile, owner, lane] of GROKBOTS_ROWS)
     await createRow(db, parent.id, {
       title,
-      fields: { Lifecycle: lifecycle, 'Profile Status': profile, Owner: owner, ...(lane.length ? { Lane: lane } : {}) },
+      fields: {
+        Lifecycle: lifecycle,
+        'Profile Status': profile,
+        Owner: owner,
+        ...(lane.length ? { Lane: lane } : {}),
+      },
     });
   const views = {};
   for (const view of starterViews(GROKBOTS_SCHEMA, 'DB | Grokbots'))
@@ -125,9 +148,17 @@ function projectsSchema() {
       type: 'select',
       options: ['Event', 'Travel', 'Financial', 'Family', 'Other', 'Home Improvement'],
     },
-    { name: 'Focus', type: 'select', options: ['Current', 'This Week', 'None'] },
+    {
+      name: 'Focus',
+      type: 'select',
+      options: ['Current', 'This Week', 'None'],
+    },
     { name: 'Health', type: 'select', options: ['Green', 'Yellow', 'Red'] },
-    { name: 'Priority', type: 'select', options: ['Low', 'Medium', 'High', 'Urgent'] },
+    {
+      name: 'Priority',
+      type: 'select',
+      options: ['Low', 'Medium', 'High', 'Urgent'],
+    },
     {
       name: 'Record Role',
       type: 'select',
@@ -143,15 +174,26 @@ function projectsSchema() {
       type: 'select',
       options: ['Inbox', 'Capture', 'Build', 'Execution', 'System', 'Databases'],
     },
-    { name: 'Type', type: 'select', options: ['Project', 'Spec', 'Build', 'Prototype', 'Feature', 'Bug Fix'] },
-    { name: 'Type Code', type: 'select', options: ['PRJ', 'SFT', 'DOC', 'OPS'] },
+    {
+      name: 'Type',
+      type: 'select',
+      options: ['Project', 'Spec', 'Build', 'Prototype', 'Feature', 'Bug Fix'],
+    },
+    {
+      name: 'Type Code',
+      type: 'select',
+      options: ['PRJ', 'SFT', 'DOC', 'OPS'],
+    },
     {
       name: 'Status',
       type: 'status',
       options: [],
       groups: [
         { name: 'to_do', options: ['TMP', 'Planned', 'On Hold'] },
-        { name: 'in_progress', options: ['Doing', 'Ongoing', 'Waiting', 'Blocked'] },
+        {
+          name: 'in_progress',
+          options: ['Doing', 'Ongoing', 'Waiting', 'Blocked'],
+        },
         { name: 'complete', options: ['Done', 'Archived', 'Cancelled'] },
       ],
     },
@@ -197,15 +239,28 @@ function projectsSchema() {
     ['WS Next Action', 'Workstation Rows', 'show_original'],
   ];
   for (const [name, relation, aggregation] of rollups)
-    schema.push({ name, type: 'rollup', options: [], rollup: { relation, property: '', aggregation } });
+    schema.push({
+      name,
+      type: 'rollup',
+      options: [],
+      rollup: { relation, property: '', aggregation },
+    });
   for (const name of ['Latest Activity', 'Localization Key', 'Meta', 'Progress'])
-    schema.push({ name, type: 'formula', options: [], formula: 'notion:' + name });
+    schema.push({
+      name,
+      type: 'formula',
+      options: [],
+      formula: 'notion:' + name,
+    });
   return schema;
 }
 
 async function projectsFixture(db) {
   const schema = projectsSchema();
-  const parent = await createCollection(db, { title: 'DB | Projects & Software', schema });
+  const parent = await createCollection(db, {
+    title: 'DB | Projects & Software',
+    schema,
+  });
   const rows = [
     [
       'PRJ | NoteForge',
@@ -234,7 +289,15 @@ async function projectsFixture(db) {
       },
     ],
     ['PRJ | Old Thing', { Status: 'Done', Priority: 'Low', Archived: true }],
-    ['PRJ | MixMash', { Status: 'Ongoing', Priority: 'Medium', Health: 'Yellow', Archived: false }],
+    [
+      'PRJ | MixMash',
+      {
+        Status: 'Ongoing',
+        Priority: 'Medium',
+        Health: 'Yellow',
+        Archived: false,
+      },
+    ],
     ['PRJ | Someday', { Priority: 'Low', Archived: false }],
   ];
   for (const [title, fields] of rows) await createRow(db, parent.id, { title, fields });
@@ -294,7 +357,11 @@ test('collection parent stores schema (incl. relation/rollup/formula slots) and 
   const status = collection.schema.find((c) => c.name === 'Status');
   assert.deepEqual(status.groups[1].options, ['Doing', 'Ongoing', 'Waiting', 'Blocked']);
   const rollup = collection.schema.find((c) => c.name === 'Dev Log Count');
-  assert.deepEqual(rollup.rollup, { relation: 'Dev Logs', property: '', aggregation: 'count' });
+  assert.deepEqual(rollup.rollup, {
+    relation: 'Dev Logs',
+    property: '',
+    aggregation: 'count',
+  });
   assert.equal(rollup.read_only, true);
   assert.equal(collection.schema.find((c) => c.name === 'Progress').formula, 'notion:Progress');
   assert.equal(collection.schema.find((c) => c.name === 'Tasks').target, 'collection://tasks');
@@ -340,7 +407,11 @@ test('DB | Grokbots: All Bots table, By Lifecycle board, Profile Queue filtered 
 
   const queue = await readView(db.getNote(views['Profile Queue'].id));
   assert.deepEqual(queue.filters, [
-    { property: 'Profile Status', op: 'equals', values: ['Needs review', 'Update needed'] },
+    {
+      property: 'Profile Status',
+      op: 'equals',
+      values: ['Needs review', 'Update needed'],
+    },
   ]);
   assert.deepEqual(titles(applyView(rows, queue, collection)), ['Genlock', 'Matrix SBD', 'Scaler (3D)']);
 });
@@ -426,15 +497,33 @@ test('new row is a child note with collection defaults; saved views round-trip f
   assert.deepEqual(saved.filters, [{ property: 'Status', op: 'not_equals', values: ['Done'] }]);
   assert.deepEqual(saved.sorts, [{ property: 'Title', direction: 'desc' }]);
   assert.deepEqual(saved.columns, ['Status']);
-  await updateView(db, view.id, { type: 'board', filters: [], sorts: [], groupBy: 'Status', columns: null });
+  await updateView(db, view.id, {
+    type: 'board',
+    filters: [],
+    sorts: [],
+    groupBy: 'Status',
+    columns: null,
+  });
   saved = await readView(db.getNote(view.id));
   assert.equal(saved.type, 'board');
   assert.equal(saved.groupBy, 'Status');
   assert.deepEqual(saved.filters, []);
   assert.equal(saved.columns, null);
-  assert.deepEqual(await locateNote(db, view.id), { kind: 'view', collectionId: parent.id, viewId: view.id });
-  assert.deepEqual(await locateNote(db, row.id), { kind: 'row', collectionId: parent.id, viewId: null });
-  assert.deepEqual(await locateNote(db, parent.id), { kind: 'collection', collectionId: parent.id, viewId: null });
+  assert.deepEqual(await locateNote(db, view.id), {
+    kind: 'view',
+    collectionId: parent.id,
+    viewId: view.id,
+  });
+  assert.deepEqual(await locateNote(db, row.id), {
+    kind: 'row',
+    collectionId: parent.id,
+    viewId: null,
+  });
+  assert.deepEqual(await locateNote(db, parent.id), {
+    kind: 'collection',
+    collectionId: parent.id,
+    viewId: null,
+  });
 });
 
 test('DB | Projects & Software stress test: wide schema, visibleColumns, status board groups, relation links, read-only rollups', async () => {
@@ -585,8 +674,14 @@ test('import creates a collection + rows with typed frontmatter, notion_id, rela
     title: 'DB | Grokbots',
     files: [
       { name: 'Genlock 0123456789abcdef0123456789abcdef.md', text: GENLOCK_MD },
-      { name: 'Scaler (3D) 2222222222222222222222222222bbbb.md', text: '# Scaler (3D)\n\nBody only.\n' },
-      { name: 'Orphan 4444444444444444444444444444dddd.md', text: '# Orphan\n' },
+      {
+        name: 'Scaler (3D) 2222222222222222222222222222bbbb.md',
+        text: '# Scaler (3D)\n\nBody only.\n',
+      },
+      {
+        name: 'Orphan 4444444444444444444444444444dddd.md',
+        text: '# Orphan\n',
+      },
     ],
   });
   assert.equal(summary.created, 4);
@@ -680,9 +775,19 @@ test('column widths round-trip through view_column_widths and are clamped', asyn
     widths: { Owner: 220.4, Lane: 10, Pinned: 5000, Lifecycle: 'wide' },
   });
   const saved = await readView(db.getNote(view.id));
-  assert.deepEqual(saved.widths, { Owner: 220, Lane: MIN_COLUMN_WIDTH, Pinned: MAX_COLUMN_WIDTH });
+  assert.deepEqual(saved.widths, {
+    Owner: 220,
+    Lane: MIN_COLUMN_WIDTH,
+    Pinned: MAX_COLUMN_WIDTH,
+  });
   assert.match(db.getNote(view.id).content, /view_column_widths:/);
-  await updateView(db, view.id, { type: 'table', filters: [], sorts: [], columns: null, widths: {} });
+  await updateView(db, view.id, {
+    type: 'table',
+    filters: [],
+    sorts: [],
+    columns: null,
+    widths: {},
+  });
   assert.deepEqual((await readView(db.getNote(view.id))).widths, {});
   assert.doesNotMatch(db.getNote(view.id).content, /view_column_widths:/, 'empty widths are removed');
   assert.equal(parent.id, (await readView(db.getNote(view.id))).collectionId);
@@ -708,7 +813,12 @@ test('reordered columns persist in view_columns and drive visibleColumns order',
   const collection = await readCollection(db.getNote(parent.id));
   const view = views['All Bots'];
   const order = reorderColumns(visibleColumns(collection, await readView(db.getNote(view.id))), 'Pinned', 'Lifecycle');
-  await updateView(db, view.id, { type: 'table', filters: [], sorts: [], columns: order });
+  await updateView(db, view.id, {
+    type: 'table',
+    filters: [],
+    sorts: [],
+    columns: order,
+  });
   const saved = await readView(db.getNote(view.id));
   assert.deepEqual(visibleColumns(collection, saved), [
     'Title',
@@ -741,7 +851,12 @@ test('inline cell edit changes the row NFM frontmatter and leaves other properti
 
 test('virtualization window math: all rows up to 200, a bounded window with spacers for 500', () => {
   assert.equal(VIRTUAL_THRESHOLD, 200);
-  assert.deepEqual(virtualWindow(200, 5000, 600, 32), { start: 0, end: 200, top: 0, bottom: 0 });
+  assert.deepEqual(virtualWindow(200, 5000, 600, 32), {
+    start: 0,
+    end: 200,
+    top: 0,
+    bottom: 0,
+  });
   const top = virtualWindow(500, 0, 600, 32);
   assert.equal(top.start, 0);
   assert.ok(top.end < 60, 'only the viewport plus overscan renders at the top');
@@ -782,7 +897,10 @@ test('500-row collection: filters, sorts and a saved view stay correct at scale'
   assert.equal(rows.length, 500);
   const open = applyView(
     rows,
-    { filters: [{ property: 'Status', op: 'equals', values: ['Open'] }], sorts: [] },
+    {
+      filters: [{ property: 'Status', op: 'equals', values: ['Open'] }],
+      sorts: [],
+    },
     collection,
   );
   assert.equal(open.length, 250);
@@ -801,8 +919,14 @@ test('Q-006 board lanes: every select/status option is a lane, moves write front
       { name: 'Kind', type: 'select', options: ['Bug', 'Feature'] },
     ],
   });
-  const a = await createRow(db, parent.id, { title: 'Card A', fields: { Stage: 'Todo', Kind: 'Bug' } });
-  const b = await createRow(db, parent.id, { title: 'Card B', fields: { Stage: 'Done' } });
+  const a = await createRow(db, parent.id, {
+    title: 'Card A',
+    fields: { Stage: 'Todo', Kind: 'Bug' },
+  });
+  const b = await createRow(db, parent.id, {
+    title: 'Card B',
+    fields: { Stage: 'Done' },
+  });
   let collection = await readCollection(db.getNote(parent.id));
   let { rows } = await collectionMembers(db, parent.id);
 
@@ -845,4 +969,121 @@ test('Q-006 board lanes: every select/status option is a lane, moves write front
   assert.equal((await fm(db.getNote(b.id))).get('Kind'), 'Feature');
 
   await db.flush();
+});
+
+test('Q-007: saved views support all six view types, dateBy/endDateBy, and view_type fallback', async () => {
+  const db = await openDb();
+  const parent = await createCollection(db, {
+    title: 'DB | Roadmap',
+    schema: [
+      { name: 'Status', type: 'select', options: ['Todo', 'Done'] },
+      { name: 'Start', type: 'date' },
+      { name: 'End', type: 'date' },
+    ],
+  });
+  const col = await readCollection(db.getNote(parent.id));
+  assert.deepEqual(dateColumns(col), ['Start', 'End']);
+  assert.deepEqual(VIEW_TYPES, ['table', 'board', 'list', 'gallery', 'calendar', 'timeline']);
+
+  for (const type of VIEW_TYPES) {
+    const note = await createView(db, parent.id, {
+      title: 'View ' + type,
+      type,
+      dateBy: type === 'calendar' || type === 'timeline' ? 'Start' : null,
+      endDateBy: type === 'timeline' ? 'End' : null,
+    });
+    assert.equal(hasMarker(note.content, 'noteforge_view'), true, 'hasMarker for ' + type);
+    const parsed = await readView(db.getNote(note.id));
+    assert.equal(parsed.type, type);
+    assert.equal(parsed.dateBy, type === 'calendar' || type === 'timeline' ? 'Start' : null);
+    assert.equal(parsed.endDateBy, type === 'timeline' ? 'End' : null);
+  }
+
+  // Fallback: noteforge_view: true + view_type: gallery
+  const alt = await db.createNote({
+    title: 'Alt Gallery',
+    content: '---\nnoteforge_view: true\nview_type: gallery\n---\n',
+    parentId: parent.id,
+  });
+  assert.equal((await readView(alt)).type, 'gallery');
+
+  // readRow carries banner metadata for Gallery view covers
+  const rowNote = await db.createNote({
+    title: 'With Banner',
+    content: '---\nStatus: Todo\n---\n',
+    parentId: parent.id,
+    banner: {
+      type: 'gradient',
+      value: 'linear-gradient(135deg, #112233, #445566)',
+      position: 50,
+    },
+  });
+  const row = await readRow(rowNote);
+  assert.deepEqual(row.banner, {
+    type: 'gradient',
+    value: 'linear-gradient(135deg, #112233, #445566)',
+    position: 50,
+  });
+});
+
+test('Q-007: parseIsoDay, calendarMonth, and timelineLayout bucket and span dates cleanly', () => {
+  assert.equal(parseIsoDay('2026-12-22'), '2026-12-22');
+  assert.equal(parseIsoDay('2026-12-22T14:30:00Z'), '2026-12-22');
+  assert.equal(parseIsoDay('not-a-date'), null);
+  assert.equal(parseIsoDay(''), null);
+
+  const rows = [
+    {
+      id: '1',
+      title: 'Alpha',
+      fields: { Start: '2026-12-05', End: '2026-12-10' },
+    },
+    {
+      id: '2',
+      title: 'Beta',
+      fields: { Start: '2026-12-05', End: '2026-12-01' },
+    }, // end < start clamps to start
+    { id: '3', title: 'Next Year', fields: { Start: '2027-01-15' } },
+    { id: '4', title: 'Unscheduled', fields: {} },
+  ];
+
+  const dec = calendarMonth(rows, 'Start', 2026, 11);
+  assert.equal(dec.cells.length % 7, 0);
+  assert.equal(
+    dec.cells
+      .find((c) => c.iso === '2026-12-05')
+      .rows.map((r) => r.title)
+      .join(','),
+    'Alpha,Beta',
+  );
+  assert.deepEqual(
+    dec.unscheduled.map((r) => r.title),
+    ['Unscheduled'],
+    'valid dates in other months are not unscheduled',
+  );
+
+  const jan = calendarMonth(rows, 'Start', 2027, 0);
+  assert.deepEqual(
+    jan.cells.find((c) => c.iso === '2027-01-15').rows.map((r) => r.title),
+    ['Next Year'],
+  );
+
+  const tl = timelineLayout(rows, 'Start', 'End');
+  assert.equal(tl.min, '2026-12-05');
+  assert.equal(tl.max, '2027-01-15');
+  assert.equal(tl.days, 42);
+  assert.deepEqual(
+    tl.items.map((i) => [i.row.title, i.start, i.end]),
+    [
+      ['Beta', '2026-12-05', '2026-12-05'],
+      ['Alpha', '2026-12-05', '2026-12-10'],
+      ['Next Year', '2027-01-15', '2027-01-15'],
+    ],
+  );
+  assert.equal(tl.items[0].leftPct, 0);
+  assert.ok(tl.items[1].widthPct > tl.items[0].widthPct, 'multi-day span is wider than single-day bar');
+  assert.deepEqual(
+    tl.unscheduled.map((r) => r.title),
+    ['Unscheduled'],
+  );
 });

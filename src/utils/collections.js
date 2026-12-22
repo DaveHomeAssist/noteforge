@@ -21,6 +21,7 @@ import { isIsoDate, parseFrontmatter, removeFrontmatterProperty, setFrontmatterP
 
 export const COLLECTION_KEY = 'noteforge_collection';
 export const VIEW_KEY = 'noteforge_view';
+export const VIEW_TYPES = ['table', 'board', 'list', 'gallery', 'calendar', 'timeline'];
 export const RELATIONS_KEY = 'notion_relations';
 export const TITLE_COLUMN = 'Title';
 export const NO_VALUE = '__none__';
@@ -55,7 +56,7 @@ export function hasMarker(content, key) {
   if (!source.startsWith('---')) return false;
   const end = source.search(/\n(---|\.\.\.)\s*(\n|$)/);
   const head = end < 0 ? source : source.slice(0, end);
-  return new RegExp('^' + key + '\\s*:\\s*(true|yes|table|board)\\s*$', 'm').test(head);
+  return new RegExp('^' + key + '\\s*:\\s*(true|yes|' + VIEW_TYPES.join('|') + ')\\s*$', 'm').test(head);
 }
 
 /** Normalize one schema column, keeping relation/rollup/formula metadata slots. */
@@ -66,7 +67,10 @@ export function normalizeColumn(raw) {
   const type = TYPES.includes(c.type) ? c.type : 'text';
   const out = { name, type, options: list(c.options) };
   if (Array.isArray(c.groups))
-    out.groups = c.groups.map((g) => ({ name: String(g?.name ?? ''), options: list(g?.options) }));
+    out.groups = c.groups.map((g) => ({
+      name: String(g?.name ?? ''),
+      options: list(g?.options),
+    }));
   if (c.notion_type) out.notion_type = String(c.notion_type);
   if (type === 'relation' && c.target) out.target = String(c.target);
   if (type === 'rollup') {
@@ -101,10 +105,19 @@ export async function readView(note) {
   if (!note || note.isTrashed) return null;
   const p = await props(note);
   if (p.status !== 'valid') return null;
-  const type = String(p.properties.get(VIEW_KEY) ?? '').toLowerCase();
-  if (type !== 'table' && type !== 'board') return null;
+  const rawType = String(p.properties.get(VIEW_KEY) ?? '').toLowerCase();
+  const altType = String(p.properties.get('view_type') ?? '').toLowerCase();
+  const type = VIEW_TYPES.includes(rawType)
+    ? rawType
+    : truthy(rawType) && VIEW_TYPES.includes(altType)
+      ? altType
+      : null;
+  if (!type) return null;
   const columns = p.properties.get('view_columns');
-  const group = p.properties.get('view_group');
+  const optStr = (k) => {
+    const v = p.properties.get(k);
+    return v == null ? null : String(v) || null;
+  };
   return {
     id: note.id,
     title: note.title,
@@ -125,7 +138,9 @@ export async function readView(note) {
         property: String(s.property),
         direction: String(s.direction).toLowerCase() === 'desc' ? 'desc' : 'asc',
       })),
-    groupBy: group == null ? null : String(group) || null,
+    groupBy: optStr('view_group'),
+    dateBy: optStr('view_date'),
+    endDateBy: optStr('view_date_end'),
     columns: Array.isArray(columns) && columns.length ? columns.map(String) : null,
     widths: readWidths(p.properties.get('view_column_widths')),
   };
@@ -176,7 +191,12 @@ export function virtualWindow(count, scrollTop, viewportHeight, rowHeight, overs
   const visible = Math.ceil(Math.max(0, viewportHeight) / rowHeight) + 1;
   const start = Math.max(0, first - overscan);
   const end = Math.min(count, first + visible + overscan);
-  return { start, end, top: start * rowHeight, bottom: (count - end) * rowHeight };
+  return {
+    start,
+    end,
+    top: start * rowHeight,
+    bottom: (count - end) * rowHeight,
+  };
 }
 
 /** Live collections in title order. */
@@ -195,7 +215,13 @@ export async function readRow(note) {
   const p = await props(note);
   const fields = {};
   if (p.status === 'valid') for (const [k, v] of p.properties) fields[String(k)] = plain(v);
-  return { id: note.id, title: note.title || 'Untitled', fields, invalid: p.status === 'invalid' };
+  return {
+    id: note.id,
+    title: note.title || 'Untitled',
+    fields,
+    banner: note.banner || null,
+    invalid: p.status === 'invalid',
+  };
 }
 
 /** Rows (child notes that are not saved views) and saved views of a collection. */
@@ -226,7 +252,13 @@ export async function locateNote(db, id) {
 
 export function columnFor(collection, name) {
   if (name === TITLE_COLUMN) return { name, type: 'title', options: [] };
-  return collection.schema.find((c) => c.name === name) || { name, type: 'text', options: [] };
+  return (
+    collection.schema.find((c) => c.name === name) || {
+      name,
+      type: 'text',
+      options: [],
+    }
+  );
 }
 
 export const isComputed = (column) => column?.read_only === true;
@@ -287,10 +319,16 @@ export function applyView(rows, view, collection) {
             ? Number(l) - Number(r)
             : type === 'boolean'
               ? Number(Boolean(l)) - Number(Boolean(r))
-              : text(l).localeCompare(text(r), undefined, { numeric: true, sensitivity: 'base' });
+              : text(l).localeCompare(text(r), undefined, {
+                  numeric: true,
+                  sensitivity: 'base',
+                });
         if (d) return s.direction === 'desc' ? -d : d;
       }
-      return a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+      return a.title.localeCompare(b.title, undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      });
     });
 }
 
@@ -318,7 +356,11 @@ export function groupRows(rows, property, collection) {
       buckets.get(v).push(row);
     }
   }
-  const groups = order.map((v) => ({ value: v, label: v, rows: buckets.get(v) }));
+  const groups = order.map((v) => ({
+    value: v,
+    label: v,
+    rows: buckets.get(v),
+  }));
   if (none.length || !groups.length) groups.push({ value: NO_VALUE, label: 'No value', rows: none });
   return groups;
 }
@@ -439,7 +481,11 @@ export async function createCollection(db, { title, schema = [], defaults = {}, 
     ],
     body,
   );
-  return db.createNote({ title: db.availableTitle(title || 'Untitled collection'), content, parentId });
+  return db.createNote({
+    title: db.availableTitle(title || 'Untitled collection'),
+    content,
+    parentId,
+  });
 }
 
 /** Add a row: a child note carrying the collection defaults in its frontmatter. */
@@ -458,7 +504,7 @@ export async function createRow(db, collectionId, { title = 'Untitled', fields =
 
 function viewEntries(view) {
   return [
-    [VIEW_KEY, view.type === 'board' ? 'board' : 'table'],
+    [VIEW_KEY, VIEW_TYPES.includes(view.type) ? view.type : 'table'],
     [
       'view_filters',
       (view.filters || []).map((f) => ({
@@ -467,8 +513,16 @@ function viewEntries(view) {
         ...(f.values?.length > 1 ? { values: [...f.values] } : f.values?.length === 1 ? { value: f.values[0] } : {}),
       })),
     ],
-    ['view_sorts', (view.sorts || []).map((s) => ({ property: s.property, direction: s.direction || 'asc' }))],
+    [
+      'view_sorts',
+      (view.sorts || []).map((s) => ({
+        property: s.property,
+        direction: s.direction || 'asc',
+      })),
+    ],
     ['view_group', view.groupBy || null],
+    ['view_date', view.dateBy || null],
+    ['view_date_end', view.endDateBy || null],
     ['view_columns', view.columns?.length ? [...view.columns] : null],
     ['view_column_widths', view.widths && Object.keys(readWidths(view.widths)).length ? readWidths(view.widths) : null],
   ];
@@ -505,7 +559,12 @@ export async function updateView(db, viewId, view, options = {}) {
 export function starterViews(schema, title = '') {
   const views = [{ title: /grokbots/i.test(title) ? 'All Bots' : 'All rows', type: 'table' }];
   const board = schema.find((c) => /^lifecycle$/i.test(c.name)) || schema.find((c) => c.type === 'status');
-  if (board) views.push({ title: 'By ' + board.name, type: 'board', groupBy: board.name });
+  if (board)
+    views.push({
+      title: 'By ' + board.name,
+      type: 'board',
+      groupBy: board.name,
+    });
   const profile = schema.find((c) => /^profile status$/i.test(c.name));
   if (profile) {
     const queue = profile.options.filter((o) => /needs review|update needed/i.test(o));
@@ -513,9 +572,84 @@ export function starterViews(schema, title = '') {
       title: 'Profile Queue',
       type: 'table',
       filters: [
-        { property: profile.name, op: 'equals', values: queue.length ? queue : ['Needs review', 'Update needed'] },
+        {
+          property: profile.name,
+          op: 'equals',
+          values: queue.length ? queue : ['Needs review', 'Update needed'],
+        },
       ],
     });
   }
   return views;
+}
+
+/** Date-typed columns in schema order. */
+export const dateColumns = (collection) => collection.schema.filter((c) => c.type === 'date').map((c) => c.name);
+
+const isoEpoch = (iso) => Date.parse(iso + 'T00:00:00Z') / 86400000;
+
+/** Extract a valid YYYY-MM-DD day from a cell value, or null. */
+export const parseIsoDay = (value) => {
+  const s = text(value).trim().slice(0, 10);
+  return isIsoDate(s) ? s : null;
+};
+
+/** Month grid (Sun..Sat) of rows bucketed by a date property, plus unscheduled rows. */
+export function calendarMonth(rows, property, year, month) {
+  const byDay = new Map();
+  const unscheduled = [];
+  for (const row of rows) {
+    const iso = property ? parseIsoDay(cellValue(row, property)) : null;
+    if (!iso) unscheduled.push(row);
+    else (byDay.get(iso) || byDay.set(iso, []).get(iso)).push(row);
+  }
+  const startDow = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const total = Math.ceil((startDow + daysInMonth) / 7) * 7;
+  const cells = [];
+  for (let i = 0; i < total; i++) {
+    const dt = new Date(Date.UTC(year, month, 1 - startDow + i));
+    const iso = dt.toISOString().slice(0, 10);
+    cells.push({
+      iso,
+      day: dt.getUTCDate(),
+      inMonth: dt.getUTCMonth() === month,
+      rows: byDay.get(iso) || [],
+    });
+  }
+  return { year, month, cells, unscheduled };
+}
+
+/** Chronological bar positions (leftPct / widthPct) across the scheduled span. */
+export function timelineLayout(rows, startProp, endProp = null) {
+  const raw = [];
+  const unscheduled = [];
+  for (const row of rows) {
+    const start = startProp ? parseIsoDay(cellValue(row, startProp)) : null;
+    if (!start) {
+      unscheduled.push(row);
+      continue;
+    }
+    const rawEnd = endProp ? parseIsoDay(cellValue(row, endProp)) : null;
+    const end = rawEnd && rawEnd >= start ? rawEnd : start;
+    raw.push({ row, start, end, s: isoEpoch(start), e: isoEpoch(end) });
+  }
+  if (!raw.length) return { min: null, max: null, days: 0, items: [], unscheduled };
+  raw.sort((a, b) => a.s - b.s || a.e - b.e || a.row.title.localeCompare(b.row.title));
+  const minDay = raw[0].s;
+  const maxItem = raw.reduce((a, b) => (b.e > a.e ? b : a), raw[0]);
+  const days = Math.max(1, maxItem.e - minDay + 1);
+  return {
+    min: raw[0].start,
+    max: maxItem.end,
+    days,
+    unscheduled,
+    items: raw.map(({ row, start, end, s, e }) => ({
+      row,
+      start,
+      end,
+      leftPct: ((s - minDay) / days) * 100,
+      widthPct: Math.max(100 / days, ((e - s + 1) / days) * 100),
+    })),
+  };
 }

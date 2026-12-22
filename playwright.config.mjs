@@ -9,16 +9,16 @@
 // Global setup starts one Vite dev server (warmed so its dependency optimizer
 // cannot reload mid-test) and one preview of a fresh production build, and hands
 // their URLs to the workers through environment variables.
-import { defineConfig } from '@playwright/test';
+import { defineConfig } from "@playwright/test";
 
 const CI = Boolean(process.env.CI);
 
 export default defineConfig({
-  testDir: 'test/e2e',
-  testMatch: '**/*.spec.mjs',
-  outputDir: 'test-results/playwright',
-  snapshotPathTemplate: 'test/e2e/__screenshots__/{testFileName}/{arg}{ext}',
-  globalSetup: './test/e2e/global-setup.mjs',
+  testDir: "test/e2e",
+  testMatch: "**/*.spec.mjs",
+  outputDir: "test-results/playwright",
+  snapshotPathTemplate: "test/e2e/__screenshots__/{testFileName}/{arg}{ext}",
+  globalSetup: "./test/e2e/global-setup.mjs",
   // The smokes share one dev server and exercise IndexedDB, service workers, and
   // downloads; they run one at a time, as they always have.
   workers: 1,
@@ -28,29 +28,60 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 15_000 },
   reporter: [
-    ['list'],
-    ['junit', { outputFile: 'test-results/playwright-junit.xml' }],
-    ['html', { open: 'never', outputFolder: 'test-results/playwright-report' }],
+    ["list"],
+    ["junit", { outputFile: "test-results/playwright-junit.xml" }],
+    ["html", { open: "never", outputFolder: "test-results/playwright-report" }],
   ],
   use: {
     // Bundled Chromium by default; PW_CHANNEL=chrome uses an installed Chrome.
     channel: process.env.PW_CHANNEL || undefined,
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
   projects: [
-    ...['chromium', 'firefox', 'webkit'].map((browserName) => ({
+    ...["chromium", "firefox", "webkit"].map((browserName) => ({
       name: `durability-${browserName}`,
-      testMatch: ['feature-recovery.spec.mjs', 'component-clarity.spec.mjs', 'editor-scale.spec.mjs', 'identity-commit.spec.mjs', 'editor-save-state.spec.mjs', 'capture-receipts.spec.mjs', 'durability.spec.mjs', 'vault-transactions.spec.mjs', 'legacy-storage.spec.mjs', 'storage-recovery.spec.mjs', 'conflict-recovery.spec.mjs', 'vault-refresh.spec.mjs', 'planned-preview.spec.mjs', 'editor-adoption.spec.mjs', 'review-findings.spec.mjs', 'legacy-capture.spec.mjs'],
+      testMatch: [
+        "feature-recovery.spec.mjs",
+        "component-clarity.spec.mjs",
+        "editor-scale.spec.mjs",
+        "identity-commit.spec.mjs",
+        "editor-save-state.spec.mjs",
+        "capture-receipts.spec.mjs",
+        "durability.spec.mjs",
+        "vault-transactions.spec.mjs",
+        "legacy-storage.spec.mjs",
+        "storage-recovery.spec.mjs",
+        "conflict-recovery.spec.mjs",
+        "vault-refresh.spec.mjs",
+        "planned-preview.spec.mjs",
+        "editor-adoption.spec.mjs",
+        "review-findings.spec.mjs",
+        "legacy-capture.spec.mjs",
+      ],
       use: { browserName, channel: undefined },
     })),
     {
-      name: 'features',
-      testMatch: ['features.spec.mjs', 'smokes.spec.mjs', 'dialogs.spec.mjs', 'shell.spec.mjs', 'banner.spec.mjs', 'collections-table.spec.mjs', 'collections-board.spec.mjs'],
+      name: "features",
+      testMatch: [
+        "features.spec.mjs",
+        "smokes.spec.mjs",
+        "dialogs.spec.mjs",
+        "shell.spec.mjs",
+        "banner.spec.mjs",
+        "collections-table.spec.mjs",
+        "collections-board.spec.mjs",
+        "collections-views.spec.mjs",
+      ],
     },
-    { name: 'a11y', testMatch: 'a11y.spec.mjs' },
+    { name: "a11y", testMatch: "a11y.spec.mjs" },
     // No retries: rendering is deterministic in the pinned container, and a retry
     // would compare against a baseline the first attempt just wrote.
-    { name: 'visual', testMatch: 'visual.spec.mjs', retries: 0, timeout: 60_000 },
+    {
+      name: "visual",
+      testMatch: "visual.spec.mjs",
+      retries: 0,
+      timeout: 60_000,
+    },
   ],
 });

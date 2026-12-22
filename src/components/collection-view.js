@@ -36,7 +36,11 @@ import {
   setRowCell,
   text,
   updateView,
+  VIEW_TYPES,
   VIRTUAL_THRESHOLD,
+  calendarMonth,
+  dateColumns,
+  timelineLayout,
   visibleColumns,
 } from '../utils/collections.js';
 
@@ -48,6 +52,9 @@ const OPS = [
   ['empty', 'is empty'],
 ];
 const GROUPABLE = ['select', 'status', 'multi-select', 'boolean'];
+const viewLabel = (t) => t[0].toUpperCase() + t.slice(1);
+const VIEW_ICONS = ['', '▥ ', '≡ ', '⊞ ', '▦ ', '▬ '];
+const WEEKDAYS = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
 
 /** Tiny hyperscript: h('button', {onclick, class: 'x'}, 'text', child). */
 function h(tag, props = {}, ...children) {
@@ -62,6 +69,8 @@ function h(tag, props = {}, ...children) {
 }
 const opt = (value, label, selected) => h('option', { value, selected: selected && value === selected }, label);
 const options = (names, selected) => names.map((n) => opt(n, n, selected ?? ''));
+const gbtn = (label, onclick, props) =>
+  h('button', { type: 'button', class: 'btn btn--ghost', onclick, ...props }, label);
 
 function valueNodes(value, column) {
   if (column.type === 'boolean') return [value === true ? '✓' : ''];
@@ -71,7 +80,16 @@ function valueNodes(value, column) {
     return [h('span', { class: 'cv-chip cv-chip--' + column.type }, String(value))];
   if (column.type === 'url' && /^https?:\/\//i.test(String(value)))
     return [
-      h('a', { href: value, target: '_blank', rel: 'noopener noreferrer', 'data-external': true }, String(value)),
+      h(
+        'a',
+        {
+          href: value,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          'data-external': true,
+        },
+        String(value),
+      ),
     ];
   return [text(value)];
 }
@@ -102,7 +120,12 @@ export class CollectionView {
           h('div', {}, this.title, this.subtitle),
           h(
             'button',
-            { type: 'button', class: 'btn btn--ghost', 'data-close': true, 'aria-label': 'Close collections' },
+            {
+              type: 'button',
+              class: 'btn btn--ghost',
+              'data-close': true,
+              'aria-label': 'Close collections',
+            },
             '✕',
           ),
         ),
@@ -117,7 +140,10 @@ export class CollectionView {
         ),
       ),
     );
-    this.host$ = new MainViewHost(this.section, { view: 'collections', initialFocus: () => this.body });
+    this.host$ = new MainViewHost(this.section, {
+      view: 'collections',
+      initialFocus: () => this.body,
+    });
     this.collectionId = null;
     this.viewId = null;
     this.draft = null;
@@ -184,6 +210,8 @@ export class CollectionView {
       filters: [],
       sorts: [],
       groupBy: null,
+      dateBy: null,
+      endDateBy: null,
       columns: null,
       widths: {},
     };
@@ -225,7 +253,7 @@ export class CollectionView {
               'aria-selected': String((v.id || null) === (view.id || null)),
               onclick: () => pick(collection.id, v.id),
             },
-            (v.type === 'board' ? '▥ ' : '') + v.title,
+            (VIEW_ICONS[VIEW_TYPES.indexOf(v.type)] || '') + v.title,
           ),
         ),
       ),
@@ -233,20 +261,27 @@ export class CollectionView {
         'div',
         { class: 'cv__actions' },
         h(
-          'button',
+          'select',
           {
-            type: 'button',
-            class: 'btn btn--ghost',
-            'aria-expanded': String(this.showFilters),
-            onclick: () => {
-              this.showFilters = !this.showFilters;
+            class: 'cv__type',
+            'aria-label': 'View type',
+            onchange: (e) => {
+              this.#draftView().type = e.target.value;
               void this.render();
             },
           },
+          VIEW_TYPES.map((t) => opt(t, viewLabel(t), view.type)),
+        ),
+        gbtn(
           'Filter & sort' +
             (view.filters.length + view.sorts.length ? ' (' + (view.filters.length + view.sorts.length) + ')' : ''),
+          () => {
+            this.showFilters = !this.showFilters;
+            void this.render();
+          },
+          { 'aria-expanded': String(this.showFilters) },
         ),
-        view.type === 'table' &&
+        (view.type === 'table' || view.type === 'list' || view.type === 'gallery') &&
           h(
             'details',
             { class: 'cv__columns', open: this.columnsOpen },
@@ -272,18 +307,29 @@ export class CollectionView {
               ),
             ),
           ),
+        gbtn(view.id ? 'Save view' : 'Save as view', () => void this.#saveView()),
         h(
           'button',
-          { type: 'button', class: 'btn btn--ghost', onclick: () => void this.#saveView() },
-          view.id ? 'Save view' : 'Save as view',
+          {
+            type: 'button',
+            class: 'btn btn--primary',
+            onclick: () => void this.#newRow(),
+          },
+          '+ New row',
         ),
-        h('button', { type: 'button', class: 'btn btn--primary', onclick: () => void this.#newRow() }, '+ New row'),
       ),
     );
     this.filtersEl.hidden = !this.showFilters;
     if (this.showFilters) this.#renderFilters(collection, view);
-    if (view.type === 'board') this.#renderBoard(collection, view, shown);
-    else this.#renderTable(collection, view, shown, columns);
+    (
+      ({
+        board: () => this.#renderBoard(collection, view, shown),
+        list: () => this.#renderList(collection, shown, columns),
+        gallery: () => this.#renderGallery(collection, shown, columns),
+        calendar: () => this.#renderCalendar(collection, view, shown),
+        timeline: () => this.#renderTimeline(collection, view, shown),
+      })[view.type] || (() => this.#renderTable(collection, view, shown, columns))
+    )();
   }
 
   async #renderIndex() {
@@ -333,6 +379,8 @@ export class CollectionView {
       filters: structuredClone(view.filters),
       sorts: structuredClone(view.sorts),
       groupBy: view.groupBy,
+      dateBy: view.dateBy ?? null,
+      endDateBy: view.endDateBy ?? null,
       columns: view.columns ? [...view.columns] : null,
       widths: { ...(view.widths || {}) },
     };
@@ -352,12 +400,18 @@ export class CollectionView {
           { class: 'cv__filter', 'data-filter': i },
           h(
             'select',
-            { 'aria-label': 'Filter property', onchange: change((d, v) => (d.filters[i].property = v)) },
+            {
+              'aria-label': 'Filter property',
+              onchange: change((d, v) => (d.filters[i].property = v)),
+            },
             options(names, f.property),
           ),
           h(
             'select',
-            { 'aria-label': 'Filter condition', onchange: change((d, v) => (d.filters[i].op = v)) },
+            {
+              'aria-label': 'Filter condition',
+              onchange: change((d, v) => (d.filters[i].op = v)),
+            },
             OPS.map(([op, label]) => opt(op, label, f.op)),
           ),
           h('input', {
@@ -374,15 +428,10 @@ export class CollectionView {
                   .filter(Boolean)),
             ),
           }),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn btn--ghost',
-              'aria-label': 'Remove filter',
-              onclick: change((d) => d.filters.splice(i, 1)),
-            },
+          gbtn(
             '✕',
+            change((d) => d.filters.splice(i, 1)),
+            { 'aria-label': 'Remove filter' },
           ),
         ),
       ),
@@ -393,60 +442,44 @@ export class CollectionView {
           h('span', { class: 'muted' }, 'Sort'),
           h(
             'select',
-            { 'aria-label': 'Sort property', onchange: change((d, v) => (d.sorts[i].property = v)) },
+            {
+              'aria-label': 'Sort property',
+              onchange: change((d, v) => (d.sorts[i].property = v)),
+            },
             options(names, s.property),
           ),
           h(
             'select',
-            { 'aria-label': 'Sort direction', onchange: change((d, v) => (d.sorts[i].direction = v)) },
+            {
+              'aria-label': 'Sort direction',
+              onchange: change((d, v) => (d.sorts[i].direction = v)),
+            },
             opt('asc', 'Ascending', s.direction),
             opt('desc', 'Descending', s.direction),
           ),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn btn--ghost',
-              'aria-label': 'Remove sort',
-              onclick: change((d) => d.sorts.splice(i, 1)),
-            },
+          gbtn(
             '✕',
+            change((d) => d.sorts.splice(i, 1)),
+            { 'aria-label': 'Remove sort' },
           ),
         ),
       ),
       h(
         'div',
         { class: 'cv__filter-actions' },
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn btn--ghost',
-            onclick: change((d) =>
-              d.filters.push({ property: collection.schema[0]?.name || TITLE_COLUMN, op: 'equals', values: [] }),
-            ),
-          },
+        gbtn(
           '+ Filter',
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn btn--ghost',
-            onclick: change((d) => d.sorts.push({ property: TITLE_COLUMN, direction: 'asc' })),
-          },
-          '+ Sort',
-        ),
-        h(
-          'label',
-          {},
-          'View type ',
-          h(
-            'select',
-            { onchange: change((d, v) => (d.type = v)) },
-            opt('table', 'Table', view.type),
-            opt('board', 'Board', view.type),
+          change((d) =>
+            d.filters.push({
+              property: collection.schema[0]?.name || TITLE_COLUMN,
+              op: 'equals',
+              values: [],
+            }),
           ),
+        ),
+        gbtn(
+          '+ Sort',
+          change((d) => d.sorts.push({ property: TITLE_COLUMN, direction: 'asc' })),
         ),
         h(
           'label',
@@ -521,7 +554,10 @@ export class CollectionView {
                   },
                   onclick: () => {
                     this.#draftView().sorts = [
-                      { property: name, direction: sort?.direction === 'asc' ? 'desc' : 'asc' },
+                      {
+                        property: name,
+                        direction: sort?.direction === 'asc' ? 'desc' : 'asc',
+                      },
                     ];
                     void this.render();
                   },
@@ -565,7 +601,10 @@ export class CollectionView {
           {},
           h('col', { class: 'cv__col-open' }),
           columns.map((name) =>
-            h('col', { 'data-col': name, style: widths[name] ? 'width:' + widths[name] + 'px' : null }),
+            h('col', {
+              'data-col': name,
+              style: widths[name] ? 'width:' + widths[name] + 'px' : null,
+            }),
           ),
         ),
       );
@@ -747,7 +786,10 @@ export class CollectionView {
           ? h(
               'tr',
               { class: 'cv__spacer', 'aria-hidden': 'true' },
-              h('td', { colspan: columns.length + 1, style: 'height:' + height + 'px' }),
+              h('td', {
+                colspan: columns.length + 1,
+                style: 'height:' + height + 'px',
+              }),
             )
           : null;
       tbody.replaceChildren(
@@ -760,7 +802,9 @@ export class CollectionView {
     };
     scroll.dataset.virtual = String(rows.length);
     table.setAttribute('aria-rowcount', String(rows.length + 1));
-    scroll.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+    scroll.addEventListener('scroll', () => requestAnimationFrame(paint), {
+      passive: true,
+    });
     // Measure on the next frame, once layout exists.
     requestAnimationFrame(paint);
   }
@@ -773,12 +817,256 @@ export class CollectionView {
     return view.groupBy || collection.schema.find((c) => c.type === 'status' || c.type === 'select')?.name;
   }
 
+  #empty(msg) {
+    this.body.append(h('p', { class: 'muted cv__empty' }, msg));
+  }
+
+  #unsched(list) {
+    return list.length > 0 && h('span', { class: 'muted cv__unsched' }, list.length + ' unscheduled');
+  }
+
+  #openBtn(row, cls, extra) {
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: cls,
+        onclick: () => this.#openNote(row.id),
+        ...extra,
+      },
+      row.title,
+    );
+  }
+
+  #fields(row, cols, labeled) {
+    return cols.map((col) => {
+      const v = cellValue(row, col.name);
+      if (isEmptyValue(v)) return null;
+      return labeled
+        ? h('div', { class: 'cv__card-field' }, h('span', { class: 'muted' }, col.name + ': '), ...valueNodes(v, col))
+        : h('span', { title: col.name }, ...valueNodes(v, col));
+    });
+  }
+
+  #extraCols(collection, columns) {
+    return columns
+      .filter((n) => n !== TITLE_COLUMN)
+      .map((n) => columnFor(collection, n))
+      .filter(Boolean);
+  }
+
+  #dateSel(label, cols, value, onSet, allowNone) {
+    return h(
+      'select',
+      {
+        'aria-label': label,
+        onchange: (e) => {
+          onSet(this.#draftView(), e.target.value);
+          void this.render();
+        },
+      },
+      allowNone && h('option', { value: '' }, 'None'),
+      options(cols, value),
+    );
+  }
+
+  #renderList(collection, rows, columns) {
+    if (!rows.length) return this.#empty('No rows match this view.');
+    const cols = this.#extraCols(collection, columns);
+    this.body.append(
+      h(
+        'div',
+        { class: 'cv__list', role: 'list' },
+        rows.map((row) =>
+          h(
+            'div',
+            { class: 'cv__list-row', role: 'listitem', 'data-row': row.id },
+            this.#openBtn(row, 'cv__card-title'),
+            h('span', { class: 'cv__list-props' }, this.#fields(row, cols, false)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  #renderGallery(collection, rows, columns) {
+    if (!rows.length) return this.#empty('No rows match this view.');
+    const cols = this.#extraCols(collection, columns);
+    this.body.append(
+      h(
+        'div',
+        { class: 'cv__gallery' },
+        rows.map((row) => {
+          const b = row.banner;
+          return h(
+            'article',
+            { class: 'cv__card cv__gcard', 'data-row': row.id },
+            h(
+              'div',
+              {
+                class: 'cv__cover' + (b ? '' : ' cv__cover--empty'),
+                style: b?.type === 'gradient' ? 'background:' + b.value : null,
+              },
+              b?.type === 'image' &&
+                h('img', {
+                  src: b.value,
+                  alt: '',
+                  style: 'object-position:50% ' + (b.position ?? 50) + '%',
+                }),
+            ),
+            h('div', { class: 'cv__gcard-body' }, this.#openBtn(row, 'cv__card-title'), this.#fields(row, cols, true)),
+          );
+        }),
+      ),
+    );
+  }
+
+  #dateProp(collection, view) {
+    const cols = dateColumns(collection);
+    const prop = cols.includes(view.dateBy) ? view.dateBy : cols[0] || null;
+    if (!prop) this.#empty('Add a date column first.');
+    return { cols, prop };
+  }
+
+  #renderCalendar(collection, view, rows) {
+    const { cols, prop } = this.#dateProp(collection, view);
+    if (!prop) return;
+    const now = new Date();
+    const today = now.toLocaleDateString('en-CA');
+    this.calMonth ||= { year: now.getFullYear(), month: now.getMonth() };
+    const cur = this.calMonth;
+    const go = (y, m) => () => {
+      const d = new Date(Date.UTC(y, m, 1));
+      this.calMonth = { year: d.getUTCFullYear(), month: d.getUTCMonth() };
+      void this.render();
+    };
+    const cal = calendarMonth(rows, prop, cur.year, cur.month);
+    this.body.append(
+      h(
+        'div',
+        { class: 'cv__cal' },
+        h(
+          'div',
+          { class: 'cv__cal-head' },
+          gbtn('‹', go(cur.year, cur.month - 1), {
+            'aria-label': 'Previous month',
+          }),
+          gbtn('Today', go(now.getFullYear(), now.getMonth())),
+          gbtn('›', go(cur.year, cur.month + 1), {
+            'aria-label': 'Next month',
+          }),
+          h(
+            'strong',
+            { class: 'cv__cal-title' },
+            new Date(Date.UTC(cur.year, cur.month, 1)).toLocaleDateString(undefined, {
+              month: 'long',
+              year: 'numeric',
+              timeZone: 'UTC',
+            }),
+          ),
+          cols.length > 1 && this.#dateSel('Date property', cols, prop, (d, v) => (d.dateBy = v)),
+          this.#unsched(cal.unscheduled),
+        ),
+        h(
+          'div',
+          { class: 'cv__cal-grid' },
+          WEEKDAYS.map((d) => h('div', { class: 'cv__cal-dow muted' }, d)),
+          cal.cells.map((cell) =>
+            h(
+              'div',
+              {
+                class:
+                  'cv__cal-cell' +
+                  (cell.inMonth ? '' : ' cv__cal-cell--out') +
+                  (cell.iso === today ? ' cv__cal-cell--today' : ''),
+                'data-date': cell.iso,
+              },
+              h('span', { class: 'cv__cal-day' }, String(cell.day)),
+              cell.rows.map((r) => this.#openBtn(r, 'cv__cal-item', { 'data-row': r.id })),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  #renderTimeline(collection, view, rows) {
+    const { cols, prop } = this.#dateProp(collection, view);
+    if (!prop) return;
+    const endProp = cols.includes(view.endDateBy)
+      ? view.endDateBy
+      : cols.find((c) => c !== prop && /end|due/i.test(c)) || null;
+    const tl = timelineLayout(rows, prop, endProp);
+    const base = tl.min ? Date.parse(tl.min + 'T00:00:00Z') : 0;
+    const ticks = tl.min
+      ? [0, 0.5, 1].map((f) => new Date(base + Math.round(f * (tl.days - 1)) * 86400000).toISOString().slice(0, 10))
+      : [];
+    this.body.append(
+      h(
+        'div',
+        { class: 'cv__tl' },
+        h(
+          'div',
+          { class: 'cv__cal-head' },
+          ...(cols.length > 1
+            ? [
+                h(
+                  'label',
+                  {},
+                  'Start ',
+                  this.#dateSel('Start date property', cols, prop, (d, v) => (d.dateBy = v)),
+                ),
+                h(
+                  'label',
+                  {},
+                  'End ',
+                  this.#dateSel('End date property', cols, endProp || '', (d, v) => (d.endDateBy = v || null), true),
+                ),
+              ]
+            : []),
+          tl.min && h('span', { class: 'muted' }, tl.min + ' – ' + tl.max),
+          this.#unsched(tl.unscheduled),
+        ),
+        !tl.items.length
+          ? h('p', { class: 'muted cv__empty' }, 'No rows have a date in ' + prop + '.')
+          : [
+              h(
+                'div',
+                { class: 'cv__tl-axis muted' },
+                h('span'),
+                h(
+                  'div',
+                  { class: 'cv__tl-ticks' },
+                  ticks.map((t) => h('span', {}, t)),
+                ),
+              ),
+              h(
+                'div',
+                { class: 'cv__tl-rows' },
+                tl.items.map((it) =>
+                  h(
+                    'div',
+                    { class: 'cv__tl-row', 'data-row': it.row.id },
+                    this.#openBtn(it.row, 'cv__card-title'),
+                    h(
+                      'div',
+                      { class: 'cv__tl-track' },
+                      this.#openBtn(it.row, 'cv__tl-bar', {
+                        style: 'left:' + it.leftPct.toFixed(2) + '%;width:' + it.widthPct.toFixed(2) + '%',
+                        title: it.start + (it.end !== it.start ? ' – ' + it.end : ''),
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+      ),
+    );
+  }
+
   #renderBoard(collection, view, rows) {
     const groupBy = this.#groupBy(collection, view);
-    if (!groupBy) {
-      this.body.append(h('p', { class: 'muted cv__empty' }, 'Choose a Group by property in Filter & sort.'));
-      return;
-    }
+    if (!groupBy) return this.#empty('Choose a Group by property in Filter & sort.');
     const cardColumns = (view.columns?.length ? view.columns : collection.schema.map((c) => c.name))
       .filter((name) => name !== groupBy && name !== TITLE_COLUMN)
       .slice(0, view.columns?.length ? undefined : 3);
@@ -790,7 +1078,11 @@ export class CollectionView {
         groups.map((group) =>
           h(
             'section',
-            { class: 'cv__group', 'data-group': group.value, 'aria-label': group.label },
+            {
+              class: 'cv__group',
+              'data-group': group.value,
+              'aria-label': group.label,
+            },
             h(
               'h3',
               { class: 'cv__group-title' },
@@ -825,28 +1117,17 @@ export class CollectionView {
                     void this.#move(row.id, next.value);
                   },
                 },
-                h(
-                  'button',
-                  { type: 'button', class: 'cv__card-title', onclick: () => this.#openNote(row.id) },
-                  row.title,
-                ),
-                cardColumns
-                  .filter((name) => !isEmptyValue(cellValue(row, name)))
-                  .map((name) =>
-                    h(
-                      'div',
-                      { class: 'cv__card-field' },
-                      h('span', { class: 'muted' }, name + ' '),
-                      valueNodes(cellValue(row, name), columnFor(collection, name)),
-                    ),
-                  ),
+                this.#openBtn(row, 'cv__card-title'),
+                this.#fields(row, cardColumns.map((n) => columnFor(collection, n)).filter(Boolean), true),
                 h(
                   'label',
                   { class: 'cv__move' },
                   h('span', { class: 'sr-only' }, 'Move ' + row.title + ' to'),
                   h(
                     'select',
-                    { onchange: (e) => void this.#move(row.id, e.target.value) },
+                    {
+                      onchange: (e) => void this.#move(row.id, e.target.value),
+                    },
                     groups.map((g) => opt(g.value, g.label, group.value)),
                   ),
                 ),
@@ -915,7 +1196,9 @@ export class CollectionView {
 
   async #commit(rowId, column, value) {
     try {
-      await setRowCell(this.db, rowId, column, value, { flushDrafts: this.host.flushDrafts });
+      await setRowCell(this.db, rowId, column, value, {
+        flushDrafts: this.host.flushDrafts,
+      });
       this.host.refreshEditor?.(rowId);
       this.status.textContent = 'Saved ' + column.name + '.';
     } catch (error) {
@@ -952,7 +1235,9 @@ export class CollectionView {
 
   async #newRow() {
     this.host.flushDrafts?.();
-    const row = await createRow(this.db, this.collectionId, { title: 'Untitled' });
+    const row = await createRow(this.db, this.collectionId, {
+      title: 'Untitled',
+    });
     this.status.textContent = 'Added ' + row.title + '.';
     await this.render();
     const cell = this.body.querySelector('[data-row="' + CSS.escape(row.id) + '"] .cv__cell');
@@ -967,17 +1252,24 @@ export class CollectionView {
       filters: view.filters,
       sorts: view.sorts,
       groupBy: view.groupBy,
+      dateBy: view.dateBy,
+      endDateBy: view.endDateBy,
       columns: view.columns,
       widths: view.widths,
     };
     try {
       if (view.id) {
-        await updateView(this.db, view.id, definition, { flushDrafts: this.host.flushDrafts });
+        await updateView(this.db, view.id, definition, {
+          flushDrafts: this.host.flushDrafts,
+        });
         this.status.textContent = 'Saved view ' + view.title + '.';
       } else {
-        const name = window.prompt('Name this view', view.type === 'board' ? 'Board' : 'Table view');
+        const name = window.prompt('Name this view', viewLabel(view.type));
         if (!name) return;
-        const created = await createView(this.db, collection.id, { ...definition, title: name.trim() || 'View' });
+        const created = await createView(this.db, collection.id, {
+          ...definition,
+          title: name.trim() || 'View',
+        });
         this.viewId = created.id;
         this.status.textContent = 'Saved view ' + created.title + '.';
       }
@@ -996,10 +1288,25 @@ export class NotionImportDialog {
     this.db = db;
     this.onImported = onImported;
     this.announce = announce;
-    this.csv = h('input', { type: 'file', accept: '.csv,text/csv', required: true });
-    this.md = h('input', { type: 'file', accept: '.md,.markdown,text/markdown', multiple: true });
-    this.name = h('input', { type: 'text', placeholder: 'Defaults to the CSV file name' });
-    this.summary = h('div', { class: 'cv-import__summary', role: 'status', 'aria-live': 'polite' });
+    this.csv = h('input', {
+      type: 'file',
+      accept: '.csv,text/csv',
+      required: true,
+    });
+    this.md = h('input', {
+      type: 'file',
+      accept: '.md,.markdown,text/markdown',
+      multiple: true,
+    });
+    this.name = h('input', {
+      type: 'text',
+      placeholder: 'Defaults to the CSV file name',
+    });
+    this.summary = h('div', {
+      class: 'cv-import__summary',
+      role: 'status',
+      'aria-live': 'polite',
+    });
     this.overlay = h(
       'div',
       { class: 'modal', id: 'notion-import-overlay', hidden: true },
@@ -1028,7 +1335,12 @@ export class NotionImportDialog {
           ),
           h(
             'button',
-            { type: 'button', class: 'btn btn--ghost', 'data-close': true, 'aria-label': 'Close import' },
+            {
+              type: 'button',
+              class: 'btn btn--ghost',
+              'data-close': true,
+              'aria-label': 'Close import',
+            },
             '✕',
           ),
         ),
@@ -1065,7 +1377,10 @@ export class NotionImportDialog {
     try {
       const { importNotionDatabase } = niModule;
       const files = await Promise.all(
-        [...this.md.files].map(async (file) => ({ name: file.name, text: await file.text() })),
+        [...this.md.files].map(async (file) => ({
+          name: file.name,
+          text: await file.text(),
+        })),
       );
       const result = await importNotionDatabase(this.db, {
         csv: await csvFile.text(),
