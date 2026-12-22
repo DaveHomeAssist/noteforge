@@ -27,11 +27,11 @@
   - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (DOMPurify 3.5.1 measured 98.5 KiB; marked 18.4.2 with Vite 8.4.4 measured 102.1 KiB). Blocks Q-003. Done: `178b279` on `main`; startup `shell` 97.5 -> 73.3 KiB gzip (24.7 KiB headroom), `precache` 280.6/290.0 KiB gzip; Deploy NoteForge green incl. deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50983052821
 
 - [ ] **Q-002** — Regenerate `public/icons.svg` for lucide-static 1.94 and refresh screenshot baselines
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
-  - `branch_or_pr:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T01:05:26-05:00`
+  - `lease_until:` `2026-12-22T03:05:26-05:00`
+  - `branch_or_pr:` `groundlift/q002-lucide-194`
   - `done_when:` `npm run check` passes with lucide-static 1.94 and the visual job matches the regenerated baselines.
   - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (Lucide 1.94 needs a regenerated sprite and new baselines). Baseline regeneration uses the `visual-baselines` workflow (hosted runner); run it once, no re-runs.
 
