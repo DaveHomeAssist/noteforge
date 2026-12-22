@@ -55,14 +55,14 @@
 
 ## Phase B — Collections Sprint 2 (roadmap Phase 3 "Collections and views"; continues Sprint 1 shipped in 1.4.0)
 
-- [ ] **Q-005** — Table view depth: resizable and reorderable columns, inline cell editing, virtualized past 200 rows
-  - `status:` `claimed`
+- [x] **Q-005** — Table view depth: resizable and reorderable columns, inline cell editing, virtualized past 200 rows
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-22T02:45:36-05:00`
   - `lease_until:` `2026-12-22T04:45:36-05:00`
-  - `branch_or_pr:` `groundlift/q005-table-view`
+  - `branch_or_pr:` `main at 78411cf`
   - `done_when:` Editing a cell changes the row's NFM frontmatter, column resize/reorder persist in the saved view, a 500-row collection stays responsive, and all gates pass with shell < 98.0 KiB.
-  - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 3 "Views".
+  - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 3 `Views`. Done: `d5075f8` (feature) + `78411cf` (test width assertion) on `main`. Table headers get a pointer-drag resize handle (also Left/Right arrow keys on the focused handle); widths save per view in `view_column_widths` frontmatter. Columns reorder by drag-and-drop or Alt+Left/Alt+Right on the header button, saved in `view_columns` (Title stays first). Inline cell editing (Sprint 1) writes the row frontmatter through the normal save path. Tables over 200 rows render only the visible window with spacer rows. Tests: 6 new unit tests in `test/collections.test.mjs` (widths, reorder, inline edit, 500-row window math) and headless Chromium smoke `test/e2e/collections-table.spec.mjs` (resize, keyboard + drag reorder, save, reload, inline edit, 500-row virtual scroll). Local: check, typecheck (46 errors, baseline 47), 593/593 unit, features 35/35, durability-chromium 237/237, budgets pass. Startup `shell` 73.3 KiB gzip (75,043 B / 100,352 B), `precache` 287.3 KiB gzip (294,211 B / 296,960 B), all routes within budget. First CI run 51006878192 on `d5075f8` failed only on the new smoke test: it compared the saved width with the rendered header width, which differs by 3.48 px on CI; fixed in `78411cf`. Deploy NoteForge green incl. visual, verify node 22/24, deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51011447259
 
 - [ ] **Q-006** — Board view: drag cards between groups by select or status
   - `status:` `open`
