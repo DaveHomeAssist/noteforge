@@ -17,14 +17,14 @@
 
 ## Phase A — Dependency and shell headroom (first; blocks the held bumps)
 
-- [ ] **Q-001** — Shrink startup shell with lazy-chunk refactor for DOMPurify 3.5.1+ and marked 18.4.2 headroom
-  - `status:` `claimed`
+- [x] **Q-001** — Shrink startup shell with lazy-chunk refactor for DOMPurify 3.5.1+ and marked 18.4.2 headroom
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-21T23:48:33-05:00`
   - `lease_until:` `2026-12-22T01:48:33-05:00`
-  - `branch_or_pr:` `groundlift/q001-shell-headroom`
+  - `branch_or_pr:` `main` at `178b279`
   - `done_when:` Startup `shell` stays under 98.0 KiB gzip with `dompurify` 3.5.1+ and `marked` 18.4.2 applied (target ≥3 KiB headroom), `precache` ≤ 290.0 KiB gzip, all route budgets pass, `npm run check`, typecheck, unit and Playwright suites pass with no UX change, and the change is on `main` with Deploy NoteForge green.
-  - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (DOMPurify 3.5.1 measured 98.5 KiB; marked 18.4.2 with Vite 8.4.4 measured 102.1 KiB). Blocks Q-003.
+  - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (DOMPurify 3.5.1 measured 98.5 KiB; marked 18.4.2 with Vite 8.4.4 measured 102.1 KiB). Blocks Q-003. Done: `178b279` on `main`; startup `shell` 97.5 -> 73.3 KiB gzip (24.7 KiB headroom), `precache` 280.6/290.0 KiB gzip; Deploy NoteForge green incl. deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50983052821
 
 - [ ] **Q-002** — Regenerate `public/icons.svg` for lucide-static 1.94 and refresh screenshot baselines
   - `status:` `open`
