@@ -1,0 +1,159 @@
+# NoteForge Queue — Ground Lift lane (`DaveHomeAssist/noteforge`)
+
+> **How to Claim (Cross-Agent Protocol — Grok Bot, Codex, Claude):**
+> Canonical protocol: `/home/box/Dave/queues/CLAIM-PROTOCOL.md`.
+> 1. Sync first: `git fetch origin && git pull --rebase origin main`.
+> 2. Pick the highest-priority `open` task whose dependencies are `done` (or reclaim a `claimed` task whose `lease_until` is expired by >15m with no branch/PR commits in 30m).
+> 3. Set `status: claimed`, `claimed_by: <agent>:<host-or-bot>`, `claimed_at`, `lease_until` (+2h). Commit `queue: claim Q-XXX (<agent>)` and push to `main`. On conflict, rebase and pick another `open` task — never force-push or overwrite an active claim.
+> 4. Work on a feature branch, verify, land on `main` when green (direct fast-forward; no new PRs), then mark `[x]` / `status: done` (or `status: blocked` with exact blocker) and push `queue: complete Q-XXX (<agent>)`.
+> 5. **Never run autonomously:** spending, destructive deletions, external sends, Notion writes (Dec 20 hold).
+
+- **Window:** Mon Dec 21, 2026 – Mon Jan 4, 2027 (2-week scope is an estimate; no capacity or ownership figure recorded)
+- **Baseline:** `main` at `da95829` (Release 1.4.0: Collections Sprint 1, Dec 20). Shell budget 98.0 KiB gzip (100,352 B); precache budget 290.0 KiB gzip (296,960 B, approved Dec 20).
+- **Box mirror:** `/home/box/Dave/queues/ground-lift.md` mirrors this file for box-level readers; this repo file is the source of truth.
+- **fmp-house-video:** no roadmap, backlog, queue, open items or Dependabot alerts (last change Sep 25, 2026); no sourced work for this window.
+
+---
+
+## Phase A — Dependency and shell headroom (first; blocks the held bumps)
+
+- [ ] **Q-001** — Shrink startup shell with lazy-chunk refactor for DOMPurify 3.5.1+ and marked 18.4.2 headroom
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Startup `shell` stays under 98.0 KiB gzip with `dompurify` 3.5.1+ and `marked` 18.4.2 applied (target ≥3 KiB headroom), `precache` ≤ 290.0 KiB gzip, all route budgets pass, `npm run check`, typecheck, unit and Playwright suites pass with no UX change, and the change is on `main` with Deploy NoteForge green.
+  - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (DOMPurify 3.5.1 measured 98.5 KiB; marked 18.4.2 with Vite 8.4.4 measured 102.1 KiB). Blocks Q-003.
+
+- [ ] **Q-002** — Regenerate `public/icons.svg` for lucide-static 1.94 and refresh screenshot baselines
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` `npm run check` passes with lucide-static 1.94 and the visual job matches the regenerated baselines.
+  - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (Lucide 1.94 needs a regenerated sprite and new baselines). Baseline regeneration uses the `visual-baselines` workflow (hosted runner); run it once, no re-runs.
+
+- [ ] **Q-003** — Land the held Dependabot #63 updates (DOMPurify 3.5.1, marked 18.4.2, lucide-static 1.94, TypeScript 7.1.2)
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `dependabot/npm_and_yarn/minor-and-patch-c7ab37c450` (#63, red on verify node 22/24)
+  - `done_when:` `main` carries the four updates with shell, precache, unit, browser and visual gates green, and Deploy NoteForge is green.
+  - `notes:` Depends on Q-001 and Q-002. #57 was closed by Dependabot on Dec 20, 1:32 PM ET as superseded; #61 (closed) was replaced by #63.
+
+- [ ] **Q-004** — Re-check open rows of DB | NoteForge | Issue Backlog against current `main` (proposed)
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Each of the 6 open backlog rows has dated local evidence of fixed or still reproducible, written into this queue's notes (no Notion writes while the Dec 20 hold stands).
+  - `notes:` Read-only on Notion. The two High persistence rows (stale second window; edits acknowledged during rename safety capture) look fixed by the 1.3.0 per-note versioned saves. Proposed backlog-hygiene bridge into Phase B.
+
+## Phase B — Collections Sprint 2 (roadmap Phase 3 "Collections and views"; continues Sprint 1 shipped in 1.4.0)
+
+- [ ] **Q-005** — Table view depth: resizable and reorderable columns, inline cell editing, virtualized past 200 rows
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Editing a cell changes the row's NFM frontmatter, column resize/reorder persist in the saved view, a 500-row collection stays responsive, and all gates pass with shell < 98.0 KiB.
+  - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 3 "Views".
+
+- [ ] **Q-006** — Board view: drag cards between groups by select or status
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Dropping a card in another group writes the new select/status value to that row's frontmatter, with a keyboard alternative, and tests cover it.
+  - `notes:` Source: Phase 3 "Views".
+
+- [ ] **Q-007** — Add List, Gallery, Calendar and Timeline views (six views total)
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` List, Gallery (cover and properties), Calendar (any date property) and Timeline (date range) can be saved as views, and switching between the six views takes under 100 ms on 500 pages.
+  - `notes:` Source: Phase 3 "Views" and exit criteria.
+
+- [ ] **Q-008** — Groups, hidden properties and per-view templates; views remain NFM notes
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Grouping, hidden properties and per-view templates work in every view type, and saved views survive backup, export and reload.
+  - `notes:` Source: Phase 3. Depends on Q-007.
+
+- [ ] **Q-009** — Relations and rollups across collections; formulas in a sandboxed expression language
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Relation, rollup and formula columns compute live values (no `eval`), and relations and rollups update incrementally when a linked row changes.
+  - `notes:` Source: Phase 3. Sprint 1 stores these column types but shows imported rollup/formula values read-only.
+
+- [ ] **Q-010** — Structure Health panel
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Panel lists untyped notes, type mismatches, dangling links, duplicate IDs and orphaned children, each with a one-click fix that is undoable/revision-protected, with tests.
+  - `notes:` Source: Phase 3.
+
+- [ ] **Q-011** — Chart block bound to a view; manual sibling order in the tree
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` A chart block renders count/sum/group-by from a view as inline SVG, and tree siblings can be reordered with an insert-between drop line; both round-trip through NFM.
+  - `notes:` Source: Phase 3.
+
+- [ ] **Q-012** — Notion-workflow parity checklist for Phase 2/3
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` A checked-in checklist maps Dave's Notion database workflows to Phase 2/3 requirements with pass/fail per workflow, using the equipment/component manifest as a candidate collection and preserving IDs, relations, sources and export/restore.
+  - `notes:` Source: PRJ | NoteForge "Next Step". Local files exported from Notion only; no live Notion calls or writes.
+
+- [ ] **Q-013** — Two-week TipTap/NFM round-trip spike to decide Phase 4 editor core
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Spike report states whether the TipTap NFM round trip is byte-identical over the golden corpus, with bundle impact, and records the editor recommendation.
+  - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 4 decision ("two-week spike at the start of Phase 3"). Competes with Q-005–Q-011 for the same window; keep it lazy and within budgets.
+
+## Phase C — Phase 2 record model (schema v7), parked
+
+- [ ] **Q-014** — Phase 2 record model, schema v7 (per-note keys, block IDs, typed properties, edge index, NFM projection, v6→v7 migration)
+  - `status:` `blocked`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Golden corpus byte-identical, single-note save in a 5,000-note vault < 20 ms, backup and export round-trip.
+  - `notes:` needs Dave: ordering decision. The roadmap makes Phase 3 depend on Phase 2, but Collections Sprint 1 shipped on schema v6 with frontmatter. Parked until Dave says whether Phase 2 comes before more Phase 3 work.
+
+## Held
+
+- [ ] **Q-015** — Delete leftover merged branches in noteforge
+  - `status:` `blocked`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
+  - `branch_or_pr:` `none`
+  - `done_when:` Only `main` and branches with open work remain, after confirming each deleted branch's work is on `main`.
+  - `notes:` Destructive deletion; parked. Current remote branches besides `main`: chore/session-naming-format and claude/audit-findings-1206 (fully merged); claude/deps-1220 (#62), claude/reconcile-1220 (#59), dependabot/github_actions/actions-321546ba53 (#56), fix/webkit-focus-flake-current-main (#48) (PRs merged, branches carry extra commits); claude/webkit-focus-flake (#47 closed); dependabot/npm_and_yarn/minor-and-patch-c7ab37c450 (#63 open, keep).
