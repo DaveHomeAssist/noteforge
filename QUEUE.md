@@ -56,11 +56,11 @@
 ## Phase B — Collections Sprint 2 (roadmap Phase 3 "Collections and views"; continues Sprint 1 shipped in 1.4.0)
 
 - [ ] **Q-005** — Table view depth: resizable and reorderable columns, inline cell editing, virtualized past 200 rows
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
-  - `branch_or_pr:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T02:45:36-05:00`
+  - `lease_until:` `2026-12-22T04:45:36-05:00`
+  - `branch_or_pr:` `groundlift/q005-table-view`
   - `done_when:` Editing a cell changes the row's NFM frontmatter, column resize/reorder persist in the saved view, a 500-row collection stays responsive, and all gates pass with shell < 98.0 KiB.
   - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 3 "Views".
 
