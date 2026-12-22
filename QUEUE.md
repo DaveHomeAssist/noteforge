@@ -119,10 +119,10 @@
   - `notes:` Source: Phase 3.
 
 - [ ] **Q-012** — Notion-workflow parity checklist for Phase 2/3
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T10:38:33Z`
+  - `lease_until:` `2026-12-22T12:38:33Z`
   - `branch_or_pr:` `none`
   - `done_when:` A checked-in checklist maps Dave's Notion database workflows to Phase 2/3 requirements with pass/fail per workflow, using the equipment/component manifest as a candidate collection and preserving IDs, relations, sources and export/restore.
   - `notes:` Source: PRJ | NoteForge "Next Step". Local files exported from Notion only; no live Notion calls or writes.
