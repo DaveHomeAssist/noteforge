@@ -35,14 +35,14 @@
   - `done_when:` `npm run check` passes with lucide-static 1.94 and the visual job matches the regenerated baselines.
   - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (Lucide 1.94 needs a regenerated sprite and new baselines). Baseline regeneration uses the `visual-baselines` workflow (hosted runner); run it once, no re-runs. Done: `26200ab` (lucide-static 1.94.0 sprite) + `4298bda` (58 container visual baselines) on `main`; Deploy NoteForge green incl. visual, verify node 22/24, and deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50990809779
 
-- [ ] **Q-003** — Land the held Dependabot #63 updates (DOMPurify 3.5.1, marked 18.4.2, lucide-static 1.94, TypeScript 7.1.2)
-  - `status:` `claimed`
+- [x] **Q-003** — Land the held Dependabot #63 updates (DOMPurify 3.5.1, marked 18.4.2, lucide-static 1.94, TypeScript 7.1.2)
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-22T01:54:22-05:00`
   - `lease_until:` `2026-12-22T03:54:22-05:00`
-  - `branch_or_pr:` `groundlift/q003-deps-63`
+  - `branch_or_pr:` `main` at `ff033c5`
   - `done_when:` `main` carries the four updates with shell, precache, unit, browser and visual gates green, and Deploy NoteForge is green.
-  - `notes:` Depends on Q-001 and Q-002. #57 was closed by Dependabot on Dec 20, 1:32 PM ET as superseded; #61 (closed) was replaced by #63. Update Dec 22 1:32 AM ET: Dependabot closed #63 as superseded and opened #64 (`dependabot/npm_and_yarn/minor-and-patch-9a782f14fa`) with the same remaining 3 updates (dompurify ^3.5.1, marked ^18.4.2, typescript ^7.1.2).
+  - `notes:` Depends on Q-001 and Q-002. #57 was closed by Dependabot on Dec 20, 1:32 PM ET as superseded; #61 (closed) was replaced by #63. Update Dec 22 1:32 AM ET: Dependabot closed #63 as superseded and opened #64 (`dependabot/npm_and_yarn/minor-and-patch-9a782f14fa`) with the same remaining 3 updates (dompurify ^3.5.1, marked ^18.4.2, typescript ^7.1.2). Done: `ff033c5` on `main`: dompurify 3.5.0 -> 3.5.1, marked 18.1.0 -> 18.4.2, typescript 7.0.2 -> 7.1.2 (lucide-static 1.94.0 landed in Q-002). Local: check, typecheck (46 errors before and after; exit 0), 587/587 unit, features 34/34, budgets pass. Startup `shell` 73.3 KiB gzip (75,031 B / 100,352 B), `precache` 285.4 KiB gzip (292,294 B / 296,960 B), all routes within budget. Deploy NoteForge green incl. visual, verify node 22/24, and deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50997284983 . #63 was closed by Dependabot Dec 22 1:32 AM ET (superseded by #64); Dependabot closed #64 Dec 22 2:11 AM ET as no longer needed.
 
 - [ ] **Q-004** — Re-check open rows of DB | NoteForge | Issue Backlog against current `main` (proposed)
   - `status:` `open`
