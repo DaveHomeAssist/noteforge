@@ -18,11 +18,11 @@
 ## Phase A — Dependency and shell headroom (first; blocks the held bumps)
 
 - [ ] **Q-001** — Shrink startup shell with lazy-chunk refactor for DOMPurify 3.5.1+ and marked 18.4.2 headroom
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
-  - `branch_or_pr:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-21T23:48:33-05:00`
+  - `lease_until:` `2026-12-22T01:48:33-05:00`
+  - `branch_or_pr:` `groundlift/q001-shell-headroom`
   - `done_when:` Startup `shell` stays under 98.0 KiB gzip with `dompurify` 3.5.1+ and `marked` 18.4.2 applied (target ≥3 KiB headroom), `precache` ≤ 290.0 KiB gzip, all route budgets pass, `npm run check`, typecheck, unit and Playwright suites pass with no UX change, and the change is on `main` with Deploy NoteForge green.
   - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (DOMPurify 3.5.1 measured 98.5 KiB; marked 18.4.2 with Vite 8.4.4 measured 102.1 KiB). Blocks Q-003.
 
