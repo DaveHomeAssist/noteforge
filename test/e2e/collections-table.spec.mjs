@@ -102,8 +102,14 @@ test('collections table: resize, reorder, inline edit and 500-row virtual scroll
     const saved = await page.evaluate((id) => window.app.db.getNote(id).content, ids.viewId);
     expect(saved).toMatch(/view_columns:\n\s+- Title\n\s+- Owner\n\s+- Status\n\s+- Score/);
     expect(saved).toMatch(/view_column_widths:/);
-    const savedWidth = Number(saved.match(/Owner: (\d+)/)?.[1]);
-    expect(Math.abs(savedWidth - resized)).toBeLessThan(3);
+    // The saved width is the width the drag set on the column; compare against that
+    // (a rendered header can differ from it by table layout and borders).
+    const colWidth = await page
+      .locator('#collection-view colgroup col[data-col="Owner"]')
+      .evaluate((el) => Number.parseFloat(el.style.width));
+    const savedWidth = Number(saved.match(/view_column_widths:[\s\S]*?\n\s+Owner: (\d+)/)?.[1]);
+    expect(savedWidth).toBe(colWidth);
+    expect(Math.abs(savedWidth - resized)).toBeLessThan(8);
 
     // Reload: saved order and width survive.
     await page.reload({ waitUntil: 'load' });
