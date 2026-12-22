@@ -26,14 +26,14 @@
   - `done_when:` Startup `shell` stays under 98.0 KiB gzip with `dompurify` 3.5.1+ and `marked` 18.4.2 applied (target ≥3 KiB headroom), `precache` ≤ 290.0 KiB gzip, all route budgets pass, `npm run check`, typecheck, unit and Playwright suites pass with no UX change, and the change is on `main` with Deploy NoteForge green.
   - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (DOMPurify 3.5.1 measured 98.5 KiB; marked 18.4.2 with Vite 8.4.4 measured 102.1 KiB). Blocks Q-003. Done: `178b279` on `main`; startup `shell` 97.5 -> 73.3 KiB gzip (24.7 KiB headroom), `precache` 280.6/290.0 KiB gzip; Deploy NoteForge green incl. deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50983052821
 
-- [ ] **Q-002** — Regenerate `public/icons.svg` for lucide-static 1.94 and refresh screenshot baselines
-  - `status:` `claimed`
+- [x] **Q-002** — Regenerate `public/icons.svg` for lucide-static 1.94 and refresh screenshot baselines
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-22T01:05:26-05:00`
   - `lease_until:` `2026-12-22T03:05:26-05:00`
-  - `branch_or_pr:` `groundlift/q002-lucide-194`
+  - `branch_or_pr:` `main` at `4298bda`
   - `done_when:` `npm run check` passes with lucide-static 1.94 and the visual job matches the regenerated baselines.
-  - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (Lucide 1.94 needs a regenerated sprite and new baselines). Baseline regeneration uses the `visual-baselines` workflow (hosted runner); run it once, no re-runs.
+  - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (Lucide 1.94 needs a regenerated sprite and new baselines). Baseline regeneration uses the `visual-baselines` workflow (hosted runner); run it once, no re-runs. Done: `26200ab` (lucide-static 1.94.0 sprite) + `4298bda` (58 container visual baselines) on `main`; Deploy NoteForge green incl. visual, verify node 22/24, and deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50990809779
 
 - [ ] **Q-003** — Land the held Dependabot #63 updates (DOMPurify 3.5.1, marked 18.4.2, lucide-static 1.94, TypeScript 7.1.2)
   - `status:` `open`
