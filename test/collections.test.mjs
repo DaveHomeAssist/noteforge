@@ -3,7 +3,10 @@ import test from 'node:test';
 import { Database } from '../src/core/database.js';
 import { parseFrontmatter } from '../src/utils/frontmatter.js';
 import {
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
   TITLE_COLUMN,
+  VIRTUAL_THRESHOLD,
   applyView,
   collectionMembers,
   columnFor,
@@ -16,9 +19,13 @@ import {
   moveRowToGroup,
   readCollection,
   readView,
+  readWidths,
+  reorderColumns,
+  shiftColumn,
   setRowCell,
   starterViews,
   updateView,
+  virtualWindow,
   visibleColumns,
 } from '../src/utils/collections.js';
 import {
@@ -659,4 +666,127 @@ test('import of a wide Projects & Software CSV keeps relation wikilinks and ids 
     'status board starter view',
   );
   assert.equal(collection.schema.find((c) => c.name === 'Status').type, 'status');
+});
+
+test('column widths round-trip through view_column_widths and are clamped', async () => {
+  const db = await openDb();
+  const { parent, views } = await grokbotsFixture(db);
+  const view = views['All Bots'];
+  await updateView(db, view.id, {
+    type: 'table',
+    filters: [],
+    sorts: [],
+    columns: null,
+    widths: { Owner: 220.4, Lane: 10, Pinned: 5000, Lifecycle: 'wide' },
+  });
+  const saved = await readView(db.getNote(view.id));
+  assert.deepEqual(saved.widths, { Owner: 220, Lane: MIN_COLUMN_WIDTH, Pinned: MAX_COLUMN_WIDTH });
+  assert.match(db.getNote(view.id).content, /view_column_widths:/);
+  await updateView(db, view.id, { type: 'table', filters: [], sorts: [], columns: null, widths: {} });
+  assert.deepEqual((await readView(db.getNote(view.id))).widths, {});
+  assert.doesNotMatch(db.getNote(view.id).content, /view_column_widths:/, 'empty widths are removed');
+  assert.equal(parent.id, (await readView(db.getNote(view.id))).collectionId);
+  assert.deepEqual(readWidths(null), {});
+  assert.deepEqual(readWidths(['Owner']), {});
+});
+
+test('column reorder moves a column before another or by one step, keeping Title first', () => {
+  const shown = ['Title', 'Lifecycle', 'Owner', 'Lane'];
+  assert.deepEqual(reorderColumns(shown, 'Lane', 'Lifecycle'), ['Title', 'Lane', 'Lifecycle', 'Owner']);
+  assert.deepEqual(reorderColumns(shown, 'Lifecycle', null), ['Title', 'Owner', 'Lane', 'Lifecycle']);
+  assert.deepEqual(reorderColumns(shown, 'Owner', 'Title'), ['Title', 'Owner', 'Lifecycle', 'Lane']);
+  assert.deepEqual(reorderColumns(shown, 'Title', null), shown, 'Title stays pinned first');
+  assert.deepEqual(shiftColumn(shown, 'Owner', -1), ['Title', 'Owner', 'Lifecycle', 'Lane']);
+  assert.deepEqual(shiftColumn(shown, 'Lifecycle', -1), shown, 'cannot move left of Title');
+  assert.deepEqual(shiftColumn(shown, 'Lane', 1), shown, 'cannot move past the end');
+  assert.deepEqual(shiftColumn(shown, 'Lane', -1), ['Title', 'Lifecycle', 'Lane', 'Owner']);
+});
+
+test('reordered columns persist in view_columns and drive visibleColumns order', async () => {
+  const db = await openDb();
+  const { parent, views } = await grokbotsFixture(db);
+  const collection = await readCollection(db.getNote(parent.id));
+  const view = views['All Bots'];
+  const order = reorderColumns(visibleColumns(collection, await readView(db.getNote(view.id))), 'Pinned', 'Lifecycle');
+  await updateView(db, view.id, { type: 'table', filters: [], sorts: [], columns: order });
+  const saved = await readView(db.getNote(view.id));
+  assert.deepEqual(visibleColumns(collection, saved), [
+    'Title',
+    'Pinned',
+    'Lifecycle',
+    'Profile Status',
+    'Owner',
+    'Lane',
+    'Last Reviewed',
+  ]);
+});
+
+test('inline cell edit changes the row NFM frontmatter and leaves other properties intact', async () => {
+  const db = await openDb();
+  const { parent } = await grokbotsFixture(db);
+  const collection = await readCollection(db.getNote(parent.id));
+  const { rows } = await collectionMembers(db, parent.id);
+  const scaler = rows.find((r) => r.title === 'Scaler (3D)');
+  const before = db.getNote(scaler.id).content;
+  await setRowCell(db, scaler.id, columnFor(collection, 'Owner'), 'Genlock');
+  const after = db.getNote(scaler.id).content;
+  assert.notEqual(after, before);
+  assert.match(
+    after,
+    /^---\n[\s\S]*\nOwner: Genlock\n[\s\S]*\n---/,
+    'Owner is written into the leading NFM frontmatter',
+  );
+  assert.equal((await fm(db.getNote(scaler.id))).get('Lifecycle'), 'Active');
+});
+
+test('virtualization window math: all rows up to 200, a bounded window with spacers for 500', () => {
+  assert.equal(VIRTUAL_THRESHOLD, 200);
+  assert.deepEqual(virtualWindow(200, 5000, 600, 32), { start: 0, end: 200, top: 0, bottom: 0 });
+  const top = virtualWindow(500, 0, 600, 32);
+  assert.equal(top.start, 0);
+  assert.ok(top.end < 60, 'only the viewport plus overscan renders at the top');
+  assert.equal(top.top, 0);
+  assert.equal(top.bottom, (500 - top.end) * 32);
+  const mid = virtualWindow(500, 32 * 250, 600, 32);
+  assert.equal(mid.start, 242);
+  assert.ok(mid.start < 250 && mid.end > 250 + 600 / 32, 'window covers the viewport');
+  assert.equal(mid.top, mid.start * 32);
+  assert.equal(mid.top + (mid.end - mid.start) * 32 + mid.bottom, 500 * 32, 'spacers keep the scroll height');
+  const end = virtualWindow(500, 32 * 500, 600, 32);
+  assert.equal(end.end, 500);
+  assert.equal(end.bottom, 0);
+  assert.ok(end.end - end.start < 60);
+  assert.deepEqual(
+    virtualWindow(500, 0, 600, 0),
+    { start: 0, end: 500, top: 0, bottom: 0 },
+    'unmeasured rows render all',
+  );
+});
+
+test('500-row collection: filters, sorts and a saved view stay correct at scale', async () => {
+  const db = await openDb();
+  const parent = await createCollection(db, {
+    title: 'DB | Big',
+    schema: [
+      { name: 'Status', type: 'select', options: ['Open', 'Done'] },
+      { name: 'Score', type: 'number' },
+    ],
+  });
+  for (let i = 0; i < 500; i++)
+    await createRow(db, parent.id, {
+      title: 'Row ' + String(i).padStart(3, '0'),
+      fields: { Status: i % 2 ? 'Done' : 'Open', Score: 500 - i },
+    });
+  const collection = await readCollection(db.getNote(parent.id));
+  const { rows } = await collectionMembers(db, parent.id);
+  assert.equal(rows.length, 500);
+  const open = applyView(
+    rows,
+    { filters: [{ property: 'Status', op: 'equals', values: ['Open'] }], sorts: [] },
+    collection,
+  );
+  assert.equal(open.length, 250);
+  const sorted = applyView(rows, { filters: [], sorts: [{ property: 'Score', direction: 'asc' }] }, collection);
+  assert.equal(sorted[0].fields.Score, 1);
+  assert.equal(sorted.at(-1).fields.Score, 500);
 });

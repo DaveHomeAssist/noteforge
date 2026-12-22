@@ -127,7 +127,56 @@ export async function readView(note) {
       })),
     groupBy: group == null ? null : String(group) || null,
     columns: Array.isArray(columns) && columns.length ? columns.map(String) : null,
+    widths: readWidths(p.properties.get('view_column_widths')),
   };
+}
+
+export const MIN_COLUMN_WIDTH = 60;
+export const MAX_COLUMN_WIDTH = 1200;
+
+/** Column widths (px) saved in a view's view_column_widths map, clamped to sane bounds. */
+export function readWidths(raw) {
+  const map = plain(raw);
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+  const out = {};
+  for (const [name, value] of Object.entries(map)) {
+    const px = Math.round(Number(value));
+    if (Number.isFinite(px) && px > 0) out[name] = Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, px));
+  }
+  return out;
+}
+
+/** Move name within the shown columns so it lands before 'before' (or at the end when before is null). Title stays first. */
+export function reorderColumns(shown, name, before) {
+  if (name === TITLE_COLUMN || name === before || !shown.includes(name)) return [...shown];
+  const rest = shown.filter((n) => n !== name);
+  let at = before == null ? rest.length : rest.indexOf(before);
+  if (at < 0) at = rest.length;
+  if (rest[0] === TITLE_COLUMN && at === 0) at = 1;
+  rest.splice(at, 0, name);
+  return rest;
+}
+
+/** Move a shown column one step left (-1) or right (+1); used by the keyboard reorder. */
+export function shiftColumn(shown, name, step) {
+  const i = shown.indexOf(name);
+  const j = i + step;
+  if (i < 1 || j < 1 || j >= shown.length) return [...shown];
+  const next = [...shown];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+export const VIRTUAL_THRESHOLD = 200;
+
+/** Rows to render for a scrolled table. At or below VIRTUAL_THRESHOLD rows every row renders; above it only the rows in (and just around) the viewport, with spacer heights standing in for the rest. */
+export function virtualWindow(count, scrollTop, viewportHeight, rowHeight, overscan = 8) {
+  if (count <= VIRTUAL_THRESHOLD || !(rowHeight > 0)) return { start: 0, end: count, top: 0, bottom: 0 };
+  const first = Math.floor(Math.max(0, scrollTop) / rowHeight);
+  const visible = Math.ceil(Math.max(0, viewportHeight) / rowHeight) + 1;
+  const start = Math.max(0, first - overscan);
+  const end = Math.min(count, first + visible + overscan);
+  return { start, end, top: start * rowHeight, bottom: (count - end) * rowHeight };
 }
 
 /** Live collections in title order. */
@@ -421,6 +470,7 @@ function viewEntries(view) {
     ['view_sorts', (view.sorts || []).map((s) => ({ property: s.property, direction: s.direction || 'asc' }))],
     ['view_group', view.groupBy || null],
     ['view_columns', view.columns?.length ? [...view.columns] : null],
+    ['view_column_widths', view.widths && Object.keys(readWidths(view.widths)).length ? readWidths(view.widths) : null],
   ];
 }
 

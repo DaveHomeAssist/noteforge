@@ -230,3 +230,42 @@
   text-align: start;
   cursor: pointer;
 }
+.cv__table th[data-head] {
+  position: sticky;
+}
+.cv__resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.cv__resize:hover,
+.cv__resize:focus-visible,
+.cv__resize--active {
+  background: var(--accent);
+  outline: none;
+}
+.cv__table--sized {
+  table-layout: fixed;
+}
+.cv__table--sized :is(th, td) {
+  max-width: none;
+}
+.cv__col-open {
+  width: 44px;
+}
+.cv__body:has(> .cv__scroll) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cv__body > .cv__scroll {
+  flex: 1;
+  min-height: 0;
+}
+.cv__spacer td {
+  padding: 0;
+  border: 0;
+}

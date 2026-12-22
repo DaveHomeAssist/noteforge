@@ -23,14 +23,20 @@ import {
   createView,
   groupRows,
   isComputed,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
   isEmptyValue,
   linkLabel,
   listCollections,
   moveRowToGroup,
   readCollection,
+  reorderColumns,
+  shiftColumn,
+  virtualWindow,
   setRowCell,
   text,
   updateView,
+  VIRTUAL_THRESHOLD,
   visibleColumns,
 } from '../utils/collections.js';
 
@@ -165,6 +171,7 @@ export class CollectionView {
       sorts: [],
       groupBy: null,
       columns: null,
+      widths: {},
     };
     const view = { ...base, ...(this.draft || {}) };
     if (token !== this.token) return;
@@ -313,6 +320,7 @@ export class CollectionView {
       sorts: structuredClone(view.sorts),
       groupBy: view.groupBy,
       columns: view.columns ? [...view.columns] : null,
+      widths: { ...(view.widths || {}) },
     };
     return this.draft;
   }
@@ -449,7 +457,8 @@ export class CollectionView {
     const { collection, view } = this.state;
     const current = visibleColumns(collection, view);
     const next = checked ? [...current, name] : current.filter((n) => n !== name);
-    const ordered = collection.schema.map((c) => c.name).filter((n) => next.includes(n));
+    const base = view.columns?.length ? current : collection.schema.map((c) => c.name);
+    const ordered = [...base, name].filter((n, i, all) => next.includes(n) && all.indexOf(n) === i);
     this.#draftView().columns = ordered.length === collection.schema.length ? null : ordered;
     this.columnsOpen = true;
     void this.render().then(() => {
@@ -476,14 +485,26 @@ export class CollectionView {
           h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Open')),
           columns.map((name) => {
             const sort = view.sorts[0]?.property === name ? view.sorts[0] : null;
+            const movable = name !== TITLE_COLUMN;
             return h(
               'th',
-              { scope: 'col', 'aria-sort': sort ? (sort.direction === 'desc' ? 'descending' : 'ascending') : 'none' },
+              {
+                scope: 'col',
+                'data-head': name,
+                draggable: movable ? 'true' : null,
+                'aria-sort': sort ? (sort.direction === 'desc' ? 'descending' : 'ascending') : 'none',
+              },
               h(
                 'button',
                 {
                   type: 'button',
                   class: 'cv__sort',
+                  title: movable ? 'Sort. Alt+Left/Alt+Right moves this column.' : null,
+                  onkeydown: (e) => {
+                    if (!movable || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+                    e.preventDefault();
+                    this.#reorder(name, null, e.key === 'ArrowLeft' ? -1 : 1);
+                  },
                   onclick: () => {
                     this.#draftView().sorts = [
                       { property: name, direction: sort?.direction === 'asc' ? 'desc' : 'asc' },
@@ -493,62 +514,241 @@ export class CollectionView {
                 },
                 name + (sort ? (sort.direction === 'desc' ? ' ↓' : ' ↑') : ''),
               ),
+              h('span', {
+                class: 'cv__resize',
+                role: 'separator',
+                'aria-orientation': 'vertical',
+                tabindex: '0',
+                'aria-label': 'Resize ' + name + ' column',
+                onpointerdown: (e) => this.#startResize(e, name),
+                onkeydown: (e) => {
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                  e.preventDefault();
+                  const th = e.currentTarget.parentElement;
+                  const step = e.key === 'ArrowLeft' ? -16 : 16;
+                  this.#setWidth(name, th.getBoundingClientRect().width + step);
+                  this.status.textContent = name + ' column ' + Math.round(th.getBoundingClientRect().width) + ' px.';
+                },
+              }),
             );
           }),
         ),
       ),
       h(
         'tbody',
-        {},
+        { 'data-rows': true },
         rows.length
-          ? rows.map((row) =>
-              h(
-                'tr',
-                { 'data-row': row.id },
-                h(
-                  'td',
-                  {},
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      class: 'btn btn--ghost cv__open',
-                      'aria-label': 'Open ' + row.title,
-                      onclick: () => this.#openNote(row.id),
-                    },
-                    '↗',
-                  ),
-                ),
-                columns.map((name) => {
-                  const column = columnFor(collection, name);
-                  const value = cellValue(row, name);
-                  const readonly = isComputed(column) || row.invalid;
-                  return h(
-                    'td',
-                    {
-                      class: 'cv__cell' + (readonly ? ' cv__cell--ro' : ''),
-                      'data-col': name,
-                      tabindex: readonly ? null : '0',
-                      'aria-label': name + ' of ' + row.title + ': ' + (text(value) || 'empty'),
-                      onclick: (e) => !e.target.closest('[data-external]') && this.#startEdit(e.currentTarget),
-                      onkeydown: (e) => {
-                        if (!this.editing && (e.key === 'Enter' || e.key === 'F2')) {
-                          e.preventDefault();
-                          this.#startEdit(e.currentTarget);
-                        }
-                      },
-                    },
-                    valueNodes(value, column),
-                    isComputed(column) &&
-                      h('span', { class: 'cv__computed', title: 'Computed column (read-only)' }, ' ƒ'),
-                  );
-                }),
-              ),
-            )
+          ? rows.map((row) => this.#rowEl(collection, columns, row))
           : h('tr', {}, h('td', { colspan: columns.length + 1, class: 'muted' }, 'No rows match this view.')),
       ),
     );
-    this.body.append(h('div', { class: 'cv__scroll' }, table));
+    const widths = view.widths || {};
+    if (Object.keys(widths).length) {
+      table.classList.add('cv__table--sized');
+      table.append(
+        h(
+          'colgroup',
+          {},
+          h('col', { class: 'cv__col-open' }),
+          columns.map((name) =>
+            h('col', { 'data-col': name, style: widths[name] ? 'width:' + widths[name] + 'px' : null }),
+          ),
+        ),
+      );
+    }
+    const scroll = h('div', { class: 'cv__scroll' }, table);
+    this.body.append(scroll);
+    this.#wireColumns(table);
+    if (rows.length > VIRTUAL_THRESHOLD) this.#virtualize(scroll, table, collection, columns, rows);
+  }
+
+  #rowEl(collection, columns, row) {
+    return h(
+      'tr',
+      { 'data-row': row.id },
+      h(
+        'td',
+        {},
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn--ghost cv__open',
+            'aria-label': 'Open ' + row.title,
+            onclick: () => this.#openNote(row.id),
+          },
+          '↗',
+        ),
+      ),
+      columns.map((name) => {
+        const column = columnFor(collection, name);
+        const value = cellValue(row, name);
+        const readonly = isComputed(column) || row.invalid;
+        return h(
+          'td',
+          {
+            class: 'cv__cell' + (readonly ? ' cv__cell--ro' : ''),
+            'data-col': name,
+            tabindex: readonly ? null : '0',
+            'aria-label': name + ' of ' + row.title + ': ' + (text(value) || 'empty'),
+            onclick: (e) => !e.target.closest('[data-external]') && this.#startEdit(e.currentTarget),
+            onkeydown: (e) => {
+              if (!this.editing && (e.key === 'Enter' || e.key === 'F2')) {
+                e.preventDefault();
+                this.#startEdit(e.currentTarget);
+              }
+            },
+          },
+          valueNodes(value, column),
+          isComputed(column) && h('span', { class: 'cv__computed', title: 'Computed column (read-only)' }, ' ƒ'),
+        );
+      }),
+    );
+  }
+
+  // --- column resize and reorder -------------------------------------------
+
+  #wireColumns(table) {
+    table.addEventListener('dragstart', (e) => {
+      const th = e.target.closest?.('th[data-head]');
+      if (th?.draggable !== true) return e.preventDefault();
+      this.dragColumn = th.dataset.head;
+      e.dataTransfer.setData('text/x-cv-column', th.dataset.head);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    table.addEventListener('dragover', (e) => {
+      if (this.dragColumn && e.target.closest?.('th[data-head]')) e.preventDefault();
+    });
+    table.addEventListener('drop', (e) => {
+      const th = e.target.closest?.('th[data-head]');
+      const name = this.dragColumn;
+      this.dragColumn = null;
+      if (!th || !name) return;
+      e.preventDefault();
+      const heads = [...table.querySelectorAll('th[data-head]')].map((x) => x.dataset.head);
+      const target = th.dataset.head;
+      const after = heads.indexOf(name) < heads.indexOf(target);
+      const before = after ? (heads[heads.indexOf(target) + 1] ?? null) : target;
+      this.#reorder(name, target === TITLE_COLUMN ? (heads[1] ?? null) : before);
+    });
+    table.addEventListener('dragend', () => {
+      this.dragColumn = null;
+    });
+  }
+
+  #shownColumns() {
+    const { collection, view } = this.state;
+    return visibleColumns(collection, view);
+  }
+
+  #reorder(name, before, step = 0) {
+    const shown = this.#shownColumns();
+    const next = step ? shiftColumn(shown, name, step) : reorderColumns(shown, name, before);
+    if (next.join('\u0000') === shown.join('\u0000')) return;
+    this.#draftView().columns = next;
+    const index = next.indexOf(name);
+    this.status.textContent = 'Moved ' + name + ' to column ' + (index + 1) + '. Save view to keep it.';
+    void this.render().then(() => {
+      this.body.querySelector('th[data-head="' + CSS.escape(name) + '"] .cv__sort')?.focus();
+    });
+  }
+
+  #applyWidths(table, widths) {
+    let group = table.querySelector('colgroup');
+    if (!group) {
+      const heads = [...table.querySelectorAll('th[data-head]')].map((x) => x.dataset.head);
+      group = h(
+        'colgroup',
+        {},
+        h('col', { class: 'cv__col-open' }),
+        heads.map((n) => h('col', { 'data-col': n })),
+      );
+      table.prepend(group);
+    }
+    table.classList.add('cv__table--sized');
+    for (const col of group.querySelectorAll('col[data-col]')) {
+      const w = widths[col.dataset.col];
+      if (w) col.style.width = w + 'px';
+    }
+  }
+
+  #setWidth(name, px) {
+    const width = Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(px)));
+    const draft = this.#draftView();
+    draft.widths[name] = width;
+    const table = this.body.querySelector('.cv__table');
+    if (table) this.#applyWidths(table, draft.widths);
+    return width;
+  }
+
+  #startResize(e, name) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    const th = handle.parentElement;
+    const table = th.closest('table');
+    // Freeze every column at its current width so only the dragged one changes.
+    const draft = this.#draftView();
+    for (const head of table.querySelectorAll('th[data-head]'))
+      draft.widths[head.dataset.head] ??= Math.round(head.getBoundingClientRect().width);
+    this.#applyWidths(table, draft.widths);
+    const startX = e.clientX;
+    const startW = th.getBoundingClientRect().width;
+    handle.setPointerCapture?.(e.pointerId);
+    handle.classList.add('cv__resize--active');
+    const move = (ev) => this.#setWidth(name, startW + ev.clientX - startX);
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      handle.classList.remove('cv__resize--active');
+      this.status.textContent =
+        name + ' column ' + draft.widths[name] + ' px.' + (this.state.view.id ? ' Save view to keep it.' : '');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  }
+
+  // --- virtualized rows ----------------------------------------------------
+
+  #virtualize(scroll, table, collection, columns, rows) {
+    const tbody = table.querySelector('tbody');
+    let rowHeight = 0;
+    let last = '';
+    const paint = () => {
+      if (!rowHeight) {
+        const first = tbody.querySelector('tr[data-row]');
+        rowHeight = first ? first.getBoundingClientRect().height : 0;
+        if (!rowHeight) return;
+      }
+      const head = table.tHead?.getBoundingClientRect().height || 0;
+      const w = virtualWindow(rows.length, scroll.scrollTop - head, scroll.clientHeight - head, rowHeight);
+      const key = w.start + ':' + w.end;
+      if (key === last) return;
+      last = key;
+      const spacer = (height) =>
+        height > 0
+          ? h(
+              'tr',
+              { class: 'cv__spacer', 'aria-hidden': 'true' },
+              h('td', { colspan: columns.length + 1, style: 'height:' + height + 'px' }),
+            )
+          : null;
+      tbody.replaceChildren(
+        ...[
+          spacer(w.top),
+          ...rows.slice(w.start, w.end).map((row) => this.#rowEl(collection, columns, row)),
+          spacer(w.bottom),
+        ].filter(Boolean),
+      );
+    };
+    scroll.dataset.virtual = String(rows.length);
+    table.setAttribute('aria-rowcount', String(rows.length + 1));
+    scroll.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+    // Measure on the next frame, once layout exists.
+    requestAnimationFrame(paint);
   }
 
   #groupBy(collection, view) {
@@ -729,6 +929,7 @@ export class CollectionView {
       sorts: view.sorts,
       groupBy: view.groupBy,
       columns: view.columns,
+      widths: view.widths,
     };
     try {
       if (view.id) {
