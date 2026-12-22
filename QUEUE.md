@@ -74,11 +74,11 @@
   - `notes:` Source: Phase 3 "Views". Done: `feb6c54` + `95578df` on `main`; `shell` 73.3 / 98.0 KiB gzip, `precache` 287.7 / 290.0 KiB gzip; Deploy NoteForge green incl. deploy & release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51022081897
 
 - [ ] **Q-007** — Add List, Gallery, Calendar and Timeline views (six views total)
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
-  - `branch_or_pr:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T09:56:15Z`
+  - `lease_until:` `2026-12-22T11:56:15Z`
+  - `branch_or_pr:` `main`
   - `done_when:` List, Gallery (cover and properties), Calendar (any date property) and Timeline (date range) can be saved as views, and switching between the six views takes under 100 ms on 500 pages.
   - `notes:` Source: Phase 3 "Views" and exit criteria.
 
