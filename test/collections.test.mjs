@@ -834,7 +834,13 @@ test('Q-006 board lanes: every select/status option is a lane, moves write front
   await moveRowToGroup(db, a.id, 'Stage', '__none__', collection);
   assert.equal((await fm(db.getNote(a.id))).has('Stage'), false);
   ({ rows } = await collectionMembers(db, parent.id));
-  assert.deepEqual(groupRows(rows, 'Stage', collection).at(-1).rows.map((r) => r.title).sort(), ['Card A']);
+  assert.deepEqual(
+    groupRows(rows, 'Stage', collection)
+      .at(-1)
+      .rows.map((r) => r.title)
+      .sort(),
+    ['Card A'],
+  );
   await moveRowToGroup(db, b.id, 'Kind', 'Feature', collection);
   assert.equal((await fm(db.getNote(b.id))).get('Kind'), 'Feature');
 
