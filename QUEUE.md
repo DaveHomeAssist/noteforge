@@ -45,10 +45,10 @@
   - `notes:` Depends on Q-001 and Q-002. #57 was closed by Dependabot on Dec 20, 1:32 PM ET as superseded; #61 (closed) was replaced by #63. Update Dec 22 1:32 AM ET: Dependabot closed #63 as superseded and opened #64 (`dependabot/npm_and_yarn/minor-and-patch-9a782f14fa`) with the same remaining 3 updates (dompurify ^3.5.1, marked ^18.4.2, typescript ^7.1.2). Done: `ff033c5` on `main`: dompurify 3.5.0 -> 3.5.1, marked 18.1.0 -> 18.4.2, typescript 7.0.2 -> 7.1.2 (lucide-static 1.94.0 landed in Q-002). Local: check, typecheck (46 errors before and after; exit 0), 587/587 unit, features 34/34, budgets pass. Startup `shell` 73.3 KiB gzip (75,031 B / 100,352 B), `precache` 285.4 KiB gzip (292,294 B / 296,960 B), all routes within budget. Deploy NoteForge green incl. visual, verify node 22/24, and deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50997284983 . #63 was closed by Dependabot Dec 22 1:32 AM ET (superseded by #64); Dependabot closed #64 Dec 22 2:11 AM ET as no longer needed.
 
 - [ ] **Q-004** — Re-check open rows of DB | NoteForge | Issue Backlog against current `main` (proposed)
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T02:35:14-05:00`
+  - `lease_until:` `2026-12-22T04:35:14-05:00`
   - `branch_or_pr:` `none`
   - `done_when:` Each of the 6 open backlog rows has dated local evidence of fixed or still reproducible, written into this queue's notes (no Notion writes while the Dec 20 hold stands).
   - `notes:` Read-only on Notion. The two High persistence rows (stale second window; edits acknowledged during rename safety capture) look fixed by the 1.3.0 per-note versioned saves. Proposed backlog-hygiene bridge into Phase B.
