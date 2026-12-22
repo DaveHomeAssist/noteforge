@@ -36,13 +36,13 @@
   - `notes:` Source: PRJ | NoteForge "Next Action"; CHANGELOG 1.4.0 (Lucide 1.94 needs a regenerated sprite and new baselines). Baseline regeneration uses the `visual-baselines` workflow (hosted runner); run it once, no re-runs. Done: `26200ab` (lucide-static 1.94.0 sprite) + `4298bda` (58 container visual baselines) on `main`; Deploy NoteForge green incl. visual, verify node 22/24, and deploy: https://github.com/DaveHomeAssist/noteforge/actions/runs/50990809779
 
 - [ ] **Q-003** — Land the held Dependabot #63 updates (DOMPurify 3.5.1, marked 18.4.2, lucide-static 1.94, TypeScript 7.1.2)
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
-  - `branch_or_pr:` `dependabot/npm_and_yarn/minor-and-patch-c7ab37c450` (#63, red on verify node 22/24)
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T01:54:22-05:00`
+  - `lease_until:` `2026-12-22T03:54:22-05:00`
+  - `branch_or_pr:` `groundlift/q003-deps-63`
   - `done_when:` `main` carries the four updates with shell, precache, unit, browser and visual gates green, and Deploy NoteForge is green.
-  - `notes:` Depends on Q-001 and Q-002. #57 was closed by Dependabot on Dec 20, 1:32 PM ET as superseded; #61 (closed) was replaced by #63.
+  - `notes:` Depends on Q-001 and Q-002. #57 was closed by Dependabot on Dec 20, 1:32 PM ET as superseded; #61 (closed) was replaced by #63. Update Dec 22 1:32 AM ET: Dependabot closed #63 as superseded and opened #64 (`dependabot/npm_and_yarn/minor-and-patch-9a782f14fa`) with the same remaining 3 updates (dompurify ^3.5.1, marked ^18.4.2, typescript ^7.1.2).
 
 - [ ] **Q-004** — Re-check open rows of DB | NoteForge | Issue Backlog against current `main` (proposed)
   - `status:` `open`
