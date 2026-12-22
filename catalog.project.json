@@ -1,0 +1,360 @@
+{
+  "schemaVersion": "1.0",
+  "id": "noteforge",
+  "name": "NoteForge",
+  "tagline": "Private, offline Markdown notes with linked pages.",
+  "shortDescription": "NoteForge is a local-first Markdown notes app that runs in the browser with no account and no backend. Notes stay in browser storage (IndexedDB), link to each other with [[wikilinks]], and work offline as an installable PWA. Collections show notes as table, board, list, gallery, calendar and timeline views, and a Notion database CSV export can be imported in the browser.",
+  "targetAudience": "TBD",
+  "status": "TBD",
+  "version": "1.4.0",
+  "techStack": [
+    "Vanilla JavaScript (ES modules)",
+    "Vite 8",
+    "marked",
+    "DOMPurify",
+    "yaml",
+    "IndexedDB",
+    "Service worker (PWA)",
+    "Playwright Test and axe-core (testing)",
+    "Biome (lint and format)"
+  ],
+  "platforms": [
+    "Web browser",
+    "Installable PWA (desktop and mobile)"
+  ],
+  "testedEnvironments": [
+    "Playwright Chromium on Node 22 (CI and local release gate)",
+    "Current system Chrome (manual live smoke)",
+    "Safari on macOS (manual production-build pass)",
+    "CI verify on Node 22 and 24, including durability checks in Chromium, Firefox and WebKit",
+    "Firefox: standards/static review only; not a release-gated browser"
+  ],
+  "pricing": {
+    "model": "TBD",
+    "price": "TBD",
+    "details": "TBD"
+  },
+  "license": "MIT",
+  "links": {
+    "repo": "https://github.com/DaveHomeAssist/noteforge",
+    "docs": "https://github.com/DaveHomeAssist/noteforge/tree/main/docs",
+    "download": "TBD",
+    "homepage": "https://systembydave.com/noteforge/",
+    "issues": "https://github.com/DaveHomeAssist/noteforge/issues"
+  },
+  "features": [
+    {
+      "benefit": "Private and offline by default",
+      "detail": "No account and no backend. Notes and settings persist in IndexedDB, and a service worker precaches the app so the installed PWA launches offline."
+    },
+    {
+      "benefit": "Notion-style block editor on plain Markdown",
+      "detail": "Each paragraph, heading, list item, to-do, quote, code block, divider or date is its own block, with a slash menu and drag handles. Markdown stays the source of truth through a lossless parse/serialize bridge."
+    },
+    {
+      "benefit": "Collections with six views",
+      "detail": "Notes can form a collection shown as Table, Board, List, Gallery, Calendar or Timeline, with saved views, filters and sorts. Table columns resize and reorder, cells edit inline, and tables past 200 rows are virtualized; board cards move between groups by drag or Alt+Left/Alt+Right."
+    },
+    {
+      "benefit": "Notion database import in the browser",
+      "detail": "\"Import Notion database (CSV)\" turns a Notion database export, plus optional Markdown pages, into a collection: one note per row, properties in frontmatter, and Notion links rewritten as wikilinks. Nothing is uploaded."
+    },
+    {
+      "benefit": "Linked notes that survive renames",
+      "detail": "[[wikilinks]] with title and alias autocomplete, automatic backlinks, unlinked mentions, and a force-directed graph. Renaming a note previews every affected link, keeps a safety revision, and keeps the old title as an alias."
+    },
+    {
+      "benefit": "Recovery you can rely on",
+      "detail": "Deleted notes go to Trash. Revision history keeps up to 50 revisions per note for 90 days by default, and the Backup center makes rolling local snapshots and verified JSON backups that are previewed before a full restore."
+    },
+    {
+      "benefit": "Search and keyboard navigation",
+      "detail": "Ranked search (Ctrl/⌘+K) with filters such as tag:, in:title, is:pinned and prop:key=value, plus a command palette (Ctrl/⌘+P) for quick-open, commands and heading search across all notes."
+    },
+    {
+      "benefit": "Daily notes, tasks and calendar",
+      "detail": "A local-date Daily note (Ctrl/⌘+Shift+D), Quick Capture (Ctrl/⌘+Shift+C), a task dashboard grouped by due date from @due() markers, and a month/week calendar."
+    },
+    {
+      "benefit": "Portable exports",
+      "detail": "Export a note as Markdown or a self-contained HTML page, export the graph as SVG, export the vault as Obsidian-compatible Markdown files or JSON, and move notes between hosts with Export JSON and Import JSON."
+    },
+    {
+      "benefit": "Sanitized rendering",
+      "detail": "All rendered Markdown is sanitized with DOMPurify, and the production build ships a strict Content-Security-Policy."
+    }
+  ],
+  "media": [
+    {
+      "type": "screenshot",
+      "src": "test/e2e/__screenshots__/visual.spec.mjs/shell-light-1440.png",
+      "caption": "App shell at 1440 px, light theme (visual test baseline)",
+      "alt": "TBD"
+    },
+    {
+      "type": "screenshot",
+      "src": "test/e2e/__screenshots__/visual.spec.mjs/shell-dark-1440.png",
+      "caption": "App shell at 1440 px, dark theme (visual test baseline)",
+      "alt": "TBD"
+    },
+    {
+      "type": "screenshot",
+      "src": "test/e2e/__screenshots__/visual.spec.mjs/palette-light-1440.png",
+      "caption": "Command palette at 1440 px, light theme (visual test baseline)",
+      "alt": "TBD"
+    }
+  ],
+  "systemRequirements": {
+    "minimum": {
+      "os": "TBD",
+      "cpu": "TBD",
+      "ram": "TBD",
+      "storage": "TBD",
+      "dependencies": "A current evergreen desktop or mobile browser with IndexedDB, ES modules, CSS custom properties and service workers"
+    },
+    "recommended": {
+      "os": "TBD",
+      "cpu": "TBD",
+      "ram": "TBD",
+      "storage": "TBD",
+      "dependencies": "TBD"
+    }
+  },
+  "quickStart": [
+    {
+      "title": "Use the live app",
+      "detail": "Open NoteForge in the browser at the main site. No install or account is needed.",
+      "code": "https://systembydave.com/noteforge/",
+      "language": "text"
+    },
+    {
+      "title": "Run it locally",
+      "detail": "Node.js 22 is the supported CI/runtime baseline. The dev server runs at http://localhost:5175.",
+      "code": "npm install\nnpm run dev",
+      "language": "bash"
+    },
+    {
+      "title": "Build for static hosting",
+      "detail": "Outputs dist/, which npm run preview serves locally.",
+      "code": "npm run build\nnpm run preview",
+      "language": "bash"
+    }
+  ],
+  "roadmap": {
+    "now": [
+      {
+        "title": "Collections Sprint 2: table depth, board drag, and List/Gallery/Calendar/Timeline views",
+        "status": "done",
+        "note": "On main after 1.4.0 (d5075f8, feb6c54, 3adc829); not yet in CHANGELOG or a release tag."
+      },
+      {
+        "title": "Groups, hidden properties and per-view templates",
+        "status": "blocked",
+        "note": "Queue Q-008, held pending Dave's precache budget decision (precache 296,839 of 296,960 B)."
+      },
+      {
+        "title": "Relations and rollups across collections; sandboxed formulas",
+        "status": "blocked",
+        "note": "Queue Q-009, held pending Dave's precache budget decision."
+      },
+      {
+        "title": "Structure Health panel",
+        "status": "blocked",
+        "note": "Queue Q-010, held pending Dave's precache budget decision."
+      },
+      {
+        "title": "Chart block bound to a view; manual sibling order in the tree",
+        "status": "blocked",
+        "note": "Queue Q-011, held pending Dave's precache budget decision."
+      }
+    ],
+    "next": [
+      {
+        "title": "Phase 2 record model, schema v7",
+        "status": "blocked",
+        "note": "Queue Q-014, parked until Dave decides whether Phase 2 comes before more Phase 3 work."
+      },
+      {
+        "title": "Phase 4 editor core",
+        "status": "planned",
+        "note": "TipTap/NFM spike (Dec 22, 2026) recommends no-go for TipTap under current budgets and keeping the current block editor."
+      }
+    ],
+    "later": [
+      {
+        "title": "Phase 5 work management",
+        "status": "planned",
+        "note": "Task pages, custom status sets, subtasks, recurring tasks."
+      },
+      {
+        "title": "Phase 6 spaces and knowledge management",
+        "status": "planned",
+        "note": "Multiple spaces, page status, templates gallery."
+      },
+      {
+        "title": "Phase 7 search, AI, and automation",
+        "status": "planned",
+        "note": "TBD"
+      },
+      {
+        "title": "Phase 8 sync and collaboration (optional bet)",
+        "status": "planned",
+        "note": "Same space on two devices and real-time editing without giving up local-first."
+      },
+      {
+        "title": "Phase 9 platform and ecosystem",
+        "status": "planned",
+        "note": "Tauri desktop app, mobile PWA polish, more importers and exporters, plugin API."
+      }
+    ]
+  },
+  "knownIssues": [
+    {
+      "summary": "The GitHub Pages mirror is a separate site with its own notes in browser storage.",
+      "workaround": "Move notes between the two with Export JSON and Import JSON.",
+      "severity": "TBD"
+    },
+    {
+      "summary": "Opening a note that shows a remote image contacts that image's server.",
+      "workaround": "TBD",
+      "severity": "TBD"
+    },
+    {
+      "summary": "Rollup and formula columns show the last imported value read-only; they are not computed or updated.",
+      "workaround": "TBD",
+      "severity": "TBD"
+    },
+    {
+      "summary": "Filters combine with AND only; there are no OR groups or comparison/relative-date operators.",
+      "workaround": "TBD",
+      "severity": "TBD"
+    },
+    {
+      "summary": "Timeline view needs two date properties; a single Notion date range is not modelled, and import keeps only the range start.",
+      "workaround": "TBD",
+      "severity": "TBD"
+    },
+    {
+      "summary": "Markdown folder export is flat: parent/child structure and note IDs are not written, so collection membership is not portable through folder export.",
+      "workaround": "Use the JSON backup for a complete portable copy.",
+      "severity": "TBD"
+    }
+  ],
+  "changelog": [
+    {
+      "version": "Unreleased (after 1.4.0)",
+      "date": "TBD",
+      "added": [
+        "Collections table: resizable and reorderable columns with saved widths, inline cell editing, virtualized rows past 200 (d5075f8)",
+        "Collections board: cards move between lanes by drag or Alt+Left/Alt+Right (feb6c54)",
+        "Collections List, Gallery, Calendar and Timeline views, six views in total (3adc829)",
+        "Docs: Notion-workflow parity checklist (9f6cacd) and TipTap/NFM round-trip spike report (bc8d0be)"
+      ],
+      "changed": [
+        "Startup shell loads marked and DOMPurify as lazy chunks before first render (178b279)",
+        "Icon sprite regenerated for lucide-static 1.94.0 (26200ab)",
+        "dompurify 3.5.1, marked 18.4.2 and typescript 7.1.2 (ff033c5)"
+      ],
+      "fixed": [
+        "TBD"
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-12-20",
+      "added": [
+        "Collections (Sprint 1 checkpoint): notes can form a collection shown as a table or a board, with saved views.",
+        "\"Import Notion database (CSV)\" in the command palette turns a Notion database export into a collection; the import runs in the browser."
+      ],
+      "changed": [
+        "Dependency and workflow updates: Vite 8.3.7 to 8.4.4, Biome 2.6.9 to 2.6.11, actions/setup-node 7.1.0 to 7.2.0, axe 4.14.1."
+      ],
+      "fixed": [
+        "Activating a menu item that opens a lazy feature returns focus to the visible menu button (#48).",
+        "Security: Vite 8.3.5 to 8.3.7 (#58)."
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-06",
+      "added": [
+        "Per-note saves with a version check, and Changes need review for kept drafts.",
+        "Read-only recovery reader when saved data cannot be read.",
+        "Collapsible note context panel.",
+        "Design tokens and in-app confirmation dialogs."
+      ],
+      "changed": [
+        "One description everywhere: \"Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.\"",
+        "Component clarity: grouped rail utilities, accessible Tab actions and Note actions menus, simpler search help and bulk selection."
+      ],
+      "fixed": [
+        "Import JSON no longer stores a non-text title or tag.",
+        "The service worker keeps only the app's start page as the offline launch page.",
+        "Inline style attributes in note content are no longer rendered."
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-09-27",
+      "added": [
+        "Playwright Test suite, accessibility gate with axe-core, screenshot baselines, per-route gzip budgets, and a release job."
+      ],
+      "changed": [
+        "The source tree is formatted by Biome; CI runs biome ci."
+      ],
+      "fixed": [
+        "A race in the Phase 6 workspace check."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-09-26",
+      "added": [
+        "Comprehensive audit and the NoteForge 2 roadmap.",
+        "Skip link and accessible names for title, pin and delete controls.",
+        "Light theme default with a pre-paint theme boot script.",
+        "Build stamp, node --test runner, golden corpus and NFM spec v1."
+      ],
+      "changed": [
+        "Frontmatter aliases are the single alias authority."
+      ],
+      "fixed": [
+        "Forced-colors and high-contrast rules now outline the real active row.",
+        "Screen-reader announcements no longer grow the page below the 100vh shell."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-08-20",
+      "added": [
+        "Integrated release of phases 0-7: durable local-first storage with migrations, revision history and the backup center, link integrity and knowledge navigation, retrieval lifecycle and bulk workflows, daily capture with tasks and calendar, properties and precise block references, the multi-pane workspace, web clipper, and Markdown-folder reconciliation."
+      ],
+      "changed": [
+        "TBD"
+      ],
+      "fixed": [
+        "TBD"
+      ]
+    }
+  ],
+  "support": {
+    "contact": "TBD",
+    "docsUrl": "https://github.com/DaveHomeAssist/noteforge/tree/main/docs",
+    "issuesUrl": "https://github.com/DaveHomeAssist/noteforge/issues"
+  },
+  "contributing": {
+    "summary": "TBD",
+    "url": "TBD"
+  },
+  "tags": [
+    "notes",
+    "markdown",
+    "wikilinks",
+    "knowledge-base",
+    "local-first",
+    "offline",
+    "PWA",
+    "collections"
+  ],
+  "updatedAt": "2026-12-22"
+}
