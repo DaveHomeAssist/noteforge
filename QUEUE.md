@@ -73,14 +73,14 @@
   - `done_when:` Dropping a card in another group writes the new select/status value to that row's frontmatter, with a keyboard alternative, and tests cover it.
   - `notes:` Source: Phase 3 "Views". Done: `feb6c54` + `95578df` on `main`; `shell` 73.3 / 98.0 KiB gzip, `precache` 287.7 / 290.0 KiB gzip; Deploy NoteForge green incl. deploy & release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51022081897
 
-- [ ] **Q-007** — Add List, Gallery, Calendar and Timeline views (six views total)
-  - `status:` `claimed`
+- [x] **Q-007** — Add List, Gallery, Calendar and Timeline views (six views total)
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-22T09:56:15Z`
   - `lease_until:` `2026-12-22T11:56:15Z`
-  - `branch_or_pr:` `main`
+  - `branch_or_pr:` `main` at `3adc829`
   - `done_when:` List, Gallery (cover and properties), Calendar (any date property) and Timeline (date range) can be saved as views, and switching between the six views takes under 100 ms on 500 pages.
-  - `notes:` Source: Phase 3 "Views" and exit criteria.
+  - `notes:` Source: Phase 3 "Views" and exit criteria. Done: `3adc829` on `main`; `shell` 73.3 / 98.0 KiB gzip (75,037 / 100,352 B), `precache` 289.9 / 290.0 KiB gzip (296,839 / 296,960 B, 121 B headroom); 596 unit tests + 38 Playwright feature E2E tests green (500-row view switching 30–89 ms across all 6 views); Deploy NoteForge green incl. deploy & release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51030146013
 
 - [ ] **Q-008** — Groups, hidden properties and per-view templates; views remain NFM notes
   - `status:` `open`
