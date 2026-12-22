@@ -118,20 +118,20 @@
   - `done_when:` A chart block renders count/sum/group-by from a view as inline SVG, and tree siblings can be reordered with an insert-between drop line; both round-trip through NFM.
   - `notes:` Source: Phase 3.
 
-- [ ] **Q-012** — Notion-workflow parity checklist for Phase 2/3
-  - `status:` `claimed`
+- [x] **Q-012** — Notion-workflow parity checklist for Phase 2/3
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-22T10:38:33Z`
   - `lease_until:` `2026-12-22T12:38:33Z`
-  - `branch_or_pr:` `none`
+  - `branch_or_pr:` `main` at `9f6cacd`
   - `done_when:` A checked-in checklist maps Dave's Notion database workflows to Phase 2/3 requirements with pass/fail per workflow, using the equipment/component manifest as a candidate collection and preserving IDs, relations, sources and export/restore.
-  - `notes:` Source: PRJ | NoteForge "Next Step". Local files exported from Notion only; no live Notion calls or writes.
+  - `notes:` Source: PRJ | NoteForge "Next Step". Local files exported from Notion only; no live Notion calls or writes. Done: `9f6cacd` on `main` adds `docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md` (docs only). Scorecard of 32 workflows against `3adc829`: 14 Pass, 13 Partial, 5 Fail. Equipment/component candidate: 16 local NNC catalogs (16 models, 149 components, 61 sources) imported as three Notion-style CSVs; 612/612 relation wikilinks resolve; re-import keeps extra properties and note ids; portable backup restore 232/232 notes identical. Gaps: rollups, formulas, groups, Structure Health, chart (Q-008 to Q-011); typed properties, date ranges, ID-preserving folder export (Q-014). `npm run check` and 596/596 unit tests pass; shell and precache unchanged (docs only). Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51037001020 . Zero Notion calls or writes.
 
 - [ ] **Q-013** — Two-week TipTap/NFM round-trip spike to decide Phase 4 editor core
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T11:12:57Z`
+  - `lease_until:` `2026-12-22T13:12:57Z`
   - `branch_or_pr:` `none`
   - `done_when:` Spike report states whether the TipTap NFM round trip is byte-identical over the golden corpus, with bundle impact, and records the editor recommendation.
   - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 4 decision ("two-week spike at the start of Phase 3"). Competes with Q-005–Q-011 for the same window; keep it lazy and within budgets.
