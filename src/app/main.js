@@ -11,7 +11,7 @@ import { normalizeSettings } from '../ui/settings.js';
 import { templateById } from './templates.js';
 import { registerServiceWorker } from './pwa.js';
 import { extractHeadings, resolveHeadingAnchor } from '../utils/headings.js';
-import { renderMarkdown, setKnownTitles } from '../utils/markdown.js';
+import { loadMarkdownRenderer, renderMarkdown, setKnownTitles } from '../utils/markdown.js';
 import { icon } from '../ui/icons.js';
 import { moveMenuFocus } from '../ui/menu-nav.js';
 import { WindowState } from '../core/window-state.js';
@@ -165,6 +165,10 @@ class App {
   }
 
   async #init() {
+    // Start loading the Markdown renderer (marked + DOMPurify, lazy chunks)
+    // alongside the vault load; awaited before the first note renders.
+    const rendererReady = loadMarkdownRenderer();
+    rendererReady.catch(() => {});
     try {
       // Validate loaded source before rendering or starting writers. A vault an
       // older build saved activates automatically; later saves from older windows
@@ -178,6 +182,7 @@ class App {
       showStorageRecovery(this.db);
       return;
     }
+    await rendererReady;
     this.windowState = new WindowState(this.db.config, { onUnavailable: (message) => this.#announce(message) });
     const recent = this.windowState.get('recentNoteIds');
     this.recentNoteIds = [...new Set(Array.isArray(recent) ? recent : [])]

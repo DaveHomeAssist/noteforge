@@ -51,7 +51,8 @@
   import { parse, serialize } from '/src/utils/blocks.js';
   import { buildNoteHtmlDoc, flattenExportWikilinks } from '/src/utils/export.js';
   import { vaultFileName, writeVaultToDir } from '/src/utils/vault.js';
-  import { renderMarkdown, setKnownTitles, setTransclusionRenderer } from '/src/utils/markdown.js';
+  import { loadMarkdownRenderer, renderMarkdown, setKnownTitles, setTransclusionRenderer } from '/src/utils/markdown.js';
+  await loadMarkdownRenderer();
   import { createTransclusionRenderer } from '/src/utils/transclusion.js';
   import { parseFrontmatter, setFrontmatterProperty } from '/src/utils/frontmatter.js';
 

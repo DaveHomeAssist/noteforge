@@ -10,6 +10,8 @@ async function open(context, seed = true) {
     const { Note } = await import('../src/core/note.js');
     const { CURRENT_SCHEMA_VERSION } = await import('../src/core/migrations.js');
     const { Editor } = await import('../src/components/editor.js');
+    const { loadMarkdownRenderer } = await import('../src/utils/markdown.js');
+    await loadMarkdownRenderer();
     await import('../src/styles.css');
     if (seed)
       await storage.saveMany([

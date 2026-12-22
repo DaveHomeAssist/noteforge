@@ -6,8 +6,6 @@
 //   note does not exist yet.
 // - DOMPurify sanitizes the final HTML so note content can never inject script.
 
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
 import { escapeHtml, escapeAttr, normalizeTitle } from './helpers.js';
 import { parseWikilinks, extractWikilinks } from './wikilinks.js';
 import { splitFrontmatterSource } from './frontmatter-boundary.js';
@@ -67,26 +65,42 @@ const wikilinkExtension = {
   },
 };
 
-marked.use({
-  gfm: true,
-  breaks: true,
-  extensions: [wikilinkExtension],
-});
-
-// Keep wikilink + task-list attributes through sanitization. DOMPurify's Node
-// export is an uninitialised factory when no DOM exists; pure Node services may
-// import this module to register render hooks without ever rendering HTML.
-if (typeof DOMPurify.addHook === 'function') {
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-    if (node.tagName === 'A' && node.getAttribute('data-wikilink') !== null) {
-      node.setAttribute('href', '#');
-    }
-    // Open real external links in a new tab, safely.
-    if (node.tagName === 'A' && /^https?:\/\//i.test(node.getAttribute('href') || '')) {
-      node.setAttribute('target', '_blank');
-      node.setAttribute('rel', 'noopener noreferrer');
-    }
+let marked;
+let DOMPurify;
+let rendererReady = null;
+// Loads marked and DOMPurify on first use. Both are lazy chunks, so they no
+// longer count toward the startup shell; every importer awaits this once before
+// it renders (the app during startup, the test harness pages before they run).
+export function loadMarkdownRenderer() {
+  rendererReady ??= Promise.all([import('marked'), import('dompurify')]).then(([m, d]) => {
+    marked = m.marked;
+    DOMPurify = d.default;
+    configureRenderer();
   });
+  return rendererReady;
+}
+function configureRenderer() {
+  marked.use({
+    gfm: true,
+    breaks: true,
+    extensions: [wikilinkExtension],
+  });
+
+  // Keep wikilink + task-list attributes through sanitization. DOMPurify's Node
+  // export is an uninitialised factory when no DOM exists; pure Node services may
+  // import this module to register render hooks without ever rendering HTML.
+  if (typeof DOMPurify.addHook === 'function') {
+    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A' && node.getAttribute('data-wikilink') !== null) {
+        node.setAttribute('href', '#');
+      }
+      // Open real external links in a new tab, safely.
+      if (node.tagName === 'A' && /^https?:\/\//i.test(node.getAttribute('href') || '')) {
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+    });
+  }
 }
 
 const PURIFY_CONFIG = {
