@@ -46,7 +46,7 @@ export default defineConfig({
     })),
     {
       name: 'features',
-      testMatch: ['features.spec.mjs', 'smokes.spec.mjs', 'dialogs.spec.mjs', 'shell.spec.mjs', 'banner.spec.mjs', 'collections-table.spec.mjs'],
+      testMatch: ['features.spec.mjs', 'smokes.spec.mjs', 'dialogs.spec.mjs', 'shell.spec.mjs', 'banner.spec.mjs', 'collections-table.spec.mjs', 'collections-board.spec.mjs'],
     },
     { name: 'a11y', testMatch: 'a11y.spec.mjs' },
     // No retries: rendering is deterministic in the pinned container, and a retry

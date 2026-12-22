@@ -123,16 +123,30 @@ export class CollectionView {
     this.draft = null;
     this.showFilters = false;
     this.editing = false;
+    this.dragCard = null;
+    this.focusCard = null;
     this.token = 0;
     db.subscribe(() => {
       if (this.open && !this.editing) void this.render();
     });
     this.body.addEventListener('dragover', (e) => {
-      if (e.target.closest('[data-group]')) e.preventDefault();
+      const group = this.dragCard && e.target.closest('[data-group]');
+      if (!group) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (group.classList.contains('cv__group--over')) return;
+      this.#clearOver();
+      group.classList.add('cv__group--over');
+    });
+    this.body.addEventListener('dragleave', (e) => {
+      const group = e.target.closest?.('[data-group]');
+      if (group && e.relatedTarget && !group.contains(e.relatedTarget)) group.classList.remove('cv__group--over');
     });
     this.body.addEventListener('drop', (e) => {
       const group = e.target.closest('[data-group]');
-      const rowId = e.dataTransfer.getData('text/plain');
+      const rowId = this.dragCard || e.dataTransfer.getData('text/plain');
+      this.dragCard = null;
+      this.#clearOver();
       if (group && rowId) {
         e.preventDefault();
         void this.#move(rowId, group.dataset.group);
@@ -751,6 +765,10 @@ export class CollectionView {
     requestAnimationFrame(paint);
   }
 
+  #clearOver() {
+    for (const el of this.body.querySelectorAll('.cv__group--over')) el.classList.remove('cv__group--over');
+  }
+
   #groupBy(collection, view) {
     return view.groupBy || collection.schema.find((c) => c.type === 'status' || c.type === 'select')?.name;
   }
@@ -786,9 +804,25 @@ export class CollectionView {
                   class: 'cv__card',
                   draggable: 'true',
                   'data-card': row.id,
+                  tabindex: '0',
+                  'aria-label': row.title + '. Alt+Left or Alt+Right moves it to another ' + groupBy + '.',
                   ondragstart: (e) => {
                     e.dataTransfer.setData('text/plain', row.id);
                     e.dataTransfer.effectAllowed = 'move';
+                    this.dragCard = row.id;
+                  },
+                  ondragend: () => {
+                    this.dragCard = null;
+                    this.#clearOver();
+                  },
+                  onkeydown: (e) => {
+                    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+                    if (!e.altKey || !step || e.target !== e.currentTarget) return;
+                    e.preventDefault();
+                    const next = groups[groups.indexOf(group) + step];
+                    if (!next) return;
+                    this.focusCard = row.id;
+                    void this.#move(row.id, next.value);
                   },
                 },
                 h(
@@ -909,6 +943,11 @@ export class CollectionView {
       this.status.textContent = error.message;
     }
     await this.render();
+    if (this.focusCard) {
+      const card = this.body.querySelector('[data-card="' + CSS.escape(this.focusCard) + '"]');
+      this.focusCard = null;
+      card?.focus();
+    }
   }
 
   async #newRow() {

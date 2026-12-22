@@ -790,3 +790,53 @@ test('500-row collection: filters, sorts and a saved view stay correct at scale'
   assert.equal(sorted[0].fields.Score, 1);
   assert.equal(sorted.at(-1).fields.Score, 500);
 });
+
+// Q-006: board card moves between select/status lanes, including the No value lane.
+test('Q-006 board lanes: every select/status option is a lane, moves write frontmatter, No value clears it', async () => {
+  const db = await openDb();
+  const parent = await createCollection(db, {
+    title: 'DB | Board',
+    schema: [
+      { name: 'Stage', type: 'status', options: ['Todo', 'Doing', 'Done'] },
+      { name: 'Kind', type: 'select', options: ['Bug', 'Feature'] },
+    ],
+  });
+  const a = await createRow(db, parent.id, { title: 'Card A', fields: { Stage: 'Todo', Kind: 'Bug' } });
+  const b = await createRow(db, parent.id, { title: 'Card B', fields: { Stage: 'Done' } });
+  let collection = await readCollection(db.getNote(parent.id));
+  let { rows } = await collectionMembers(db, parent.id);
+
+  // Lanes follow the option order, and the empty No value lane exists for drops.
+  let lanes = groupRows(rows, 'Stage', collection);
+  assert.deepEqual(
+    lanes.map((g) => [g.label, g.rows.map((r) => r.title)]),
+    [
+      ['Todo', ['Card A']],
+      ['Doing', []],
+      ['Done', ['Card B']],
+    ],
+  );
+  lanes = groupRows(rows, 'Kind', collection);
+  assert.deepEqual(
+    lanes.map((g) => [g.value, g.rows.map((r) => r.title)]),
+    [
+      ['Bug', ['Card A']],
+      ['Feature', []],
+      ['__none__', ['Card B']],
+    ],
+  );
+
+  // Move into an empty lane, then into No value (clears the property), then back.
+  await moveRowToGroup(db, a.id, 'Stage', 'Doing', collection);
+  await db.flush();
+  assert.match(db.getNote(a.id).content, /^---\n[\s\S]*Stage: Doing[\s\S]*\n---/);
+  assert.equal((await fm(db.getNote(a.id))).get('Kind'), 'Bug', 'other properties are kept');
+  await moveRowToGroup(db, a.id, 'Stage', '__none__', collection);
+  assert.equal((await fm(db.getNote(a.id))).has('Stage'), false);
+  ({ rows } = await collectionMembers(db, parent.id));
+  assert.deepEqual(groupRows(rows, 'Stage', collection).at(-1).rows.map((r) => r.title).sort(), ['Card A']);
+  await moveRowToGroup(db, b.id, 'Kind', 'Feature', collection);
+  assert.equal((await fm(db.getNote(b.id))).get('Kind'), 'Feature');
+
+  await db.flush();
+});

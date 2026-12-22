@@ -176,6 +176,14 @@
   border-radius: var(--radius-sm);
   background: var(--bg-elev);
 }
+.cv__group--over {
+  outline: 2px dashed var(--accent, currentColor);
+  outline-offset: -2px;
+}
+.cv__card:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 1px;
+}
 .cv__card-field {
   font-size: 0.8rem;
 }
