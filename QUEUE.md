@@ -65,10 +65,10 @@
   - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 3 `Views`. Done: `d5075f8` (feature) + `78411cf` (test width assertion) on `main`. Table headers get a pointer-drag resize handle (also Left/Right arrow keys on the focused handle); widths save per view in `view_column_widths` frontmatter. Columns reorder by drag-and-drop or Alt+Left/Alt+Right on the header button, saved in `view_columns` (Title stays first). Inline cell editing (Sprint 1) writes the row frontmatter through the normal save path. Tables over 200 rows render only the visible window with spacer rows. Tests: 6 new unit tests in `test/collections.test.mjs` (widths, reorder, inline edit, 500-row window math) and headless Chromium smoke `test/e2e/collections-table.spec.mjs` (resize, keyboard + drag reorder, save, reload, inline edit, 500-row virtual scroll). Local: check, typecheck (46 errors, baseline 47), 593/593 unit, features 35/35, durability-chromium 237/237, budgets pass. Startup `shell` 73.3 KiB gzip (75,043 B / 100,352 B), `precache` 287.3 KiB gzip (294,211 B / 296,960 B), all routes within budget. First CI run 51006878192 on `d5075f8` failed only on the new smoke test: it compared the saved width with the rendered header width, which differs by 3.48 px on CI; fixed in `78411cf`. Deploy NoteForge green incl. visual, verify node 22/24, deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51011447259
 
 - [ ] **Q-006** — Board view: drag cards between groups by select or status
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-22T04:03:05-05:00`
+  - `lease_until:` `2026-12-22T06:03:05-05:00`
   - `branch_or_pr:` `none`
   - `done_when:` Dropping a card in another group writes the new select/status value to that row's frontmatter, with a keyboard alternative, and tests cover it.
   - `notes:` Source: Phase 3 "Views".
