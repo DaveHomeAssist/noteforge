@@ -1995,6 +1995,13 @@ html[data-font="l"] .editor {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
+.storage-error--records .btn {
+  border-color: currentColor;
+  color: inherit;
+}
+.storage-error--records .btn:hover {
+  background: rgba(0, 0, 0, 0.16);
+}
 .storage-error--records p {
   flex: 1 1 280px;
   margin: 0;
