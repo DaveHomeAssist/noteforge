@@ -186,6 +186,21 @@ export async function interruptedUpgrade() {
   };
 }
 
+/** The conversion commits but the window cannot read it back: the message must not say it stopped. */
+export async function unreadableAfterUpgrade() {
+  await writeV6([note('a', 'A')]);
+  const db = await openVault();
+  db.vault.read = async () => {
+    throw new Error('Simulated read failure');
+  };
+  let caught = null;
+  await db.upgradeVault().catch((error) => {
+    caught = { updated: error.updated, message: error.message };
+  });
+  const reopened = await openVault();
+  return { caught, schema: reopened.schemaVersion, content: reopened.getNote('a').content };
+}
+
 /** A note that would not read back exactly stops the whole conversion. */
 export async function refusesLossyConversion() {
   // `record` is the one name the stored note needs for itself.

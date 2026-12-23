@@ -71,6 +71,14 @@ test('an interrupted upgrade changes nothing, stays editable and can be retried'
   });
 });
 
+test('a committed upgrade is not reported as stopped when the window cannot reload it', async ({ browser }) => {
+  expect(await run(browser, 'unreadableAfterUpgrade')).toEqual({
+    caught: { updated: true, message: 'Your notes were updated. Reload NoteForge to open them.' },
+    schema: 7,
+    content: 'A',
+  });
+});
+
 test('a note that would not read back exactly stops the whole conversion', async ({ browser }) => {
   const result = await run(browser, 'refusesLossyConversion');
   expect(result.error.code).toBe('lossy_migration');

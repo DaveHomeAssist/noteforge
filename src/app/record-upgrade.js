@@ -35,7 +35,7 @@ export function offerRecordUpgrade({ db, ensureRecovery, onLater = () => {} }) {
       close.focus();
       return true;
     } catch (error) {
-      say(`The update stopped and your notes are as they were. ${error.message}`);
+      say(error.updated ? error.message : `The update stopped and your notes are as they were. ${error.message}`);
       upgrade.textContent = 'Try again';
       upgrade.disabled = later.disabled = false;
       return false;

@@ -864,7 +864,11 @@ export class Database {
             else
               for (const write of entry.value) write.expected = Object.hasOwn(this._configVersions, write.key) ? 1 : 0;
           }
-          const snapshot = await this.vault.read();
+          const snapshot = await this.vault.read().catch(() => {
+            throw Object.assign(new Error('Your notes were updated. Reload NoteForge to open them.'), {
+              updated: true,
+            });
+          });
           this.#adoptUnderDrafts(snapshot);
           return true;
         }
