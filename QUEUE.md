@@ -136,16 +136,16 @@
   - `done_when:` Spike report states whether the TipTap NFM round trip is byte-identical over the golden corpus, with bundle impact, and records the editor recommendation.
   - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 4 decision ("two-week spike at the start of Phase 3"). Competes with Q-005–Q-011 for the same window; keep it lazy and within budgets. Done: `bc8d0be` on `main` adds `docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md` (docs only; no dependency, src or dist change). Byte-identical round trips over 53 docs (42 NFM corpus + 11 golden): NoteForge today 24/53, stock TipTap 7/53, custom NFM nodes 13/53, hybrid source-preserving blocks 53/53. Bundle: custom TipTap build 166,572 B gzip (162.7 KiB) vs current block editor 15,023 B (14.7 KiB); precached it would put precache 166,451 B over budget (121 B headroom now), and TipTap alone exceeds the 120 KB editor-route target. Recommendation: no-go for TipTap as the Phase 4 editor core under current budgets; keep and evolve the current block editor, revisit only if Dave's precache budget decision leaves room for about 150–167 KiB gzip. Deploy NoteForge green incl. visual, verify node 22/24, deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51043063024 . Zero Notion calls or writes.
 
-## Phase C — Phase 2 record model (schema v7), active
+## Phase C — Phase 2 record model (schema v7), done
 
-- [ ] **Q-014** — Phase 2 record model, schema v7 (per-note keys, block IDs, typed properties, edge index, NFM projection, v6→v7 migration)
-  - `status:` `claimed`
+- [x] **Q-014** — Phase 2 record model, schema v7 (per-note keys, block IDs, typed properties, edge index, NFM projection, v6→v7 migration)
+  - `status:` `done`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T08:28:36Z`
   - `lease_until:` `2026-12-23T10:28:36Z`
-  - `branch_or_pr:` `main`, in slices
+  - `branch_or_pr:` `main` at `0453b13`
   - `done_when:` Golden corpus byte-identical, single-note save in a 5,000-note vault < 20 ms, backup and export round-trip.
-  - `notes:` Decision (Dave, 2026-12-23 3:26 AM ET, "Phase 2 next"): Phase 2 comes before more Phase 3 work. Per-note storage keys already shipped in 1.3.0 (`1f98bf2`). The work lands on `main` in slices that keep stored notes on schema v6; the slice that migrates live notes to v7 waits for Dave's separate yes. Q-008 to Q-011 stay held.
+  - `notes:` Decision (Dave, 2026-12-23 3:26 AM ET, "Phase 2 next"), then "Complete the phase thoroughly through deployment" (3:34 AM ET). Done: `e761bcf` on `main`, released as 1.5.0; `0453b13` restored a share image that the systembydave.com sync requires. Notes can be stored as blocks with permanent IDs and typed properties; Markdown projects back byte for byte. An existing vault converts only when its owner accepts, after a verified backup downloads; new vaults start on schema v7. Contract, failure cases and rollback rule: `docs/architecture/record_model_v7.md`. Evidence: the median save took 0.8 ms in Chromium, 1 ms in Firefox and 2 ms in WebKit, and the slowest took 6 ms for one save in 5,000 notes; backups restore with zero differences for v6 and v7 in every pairing; interruption, second window, legacy save and conflict review pass in Chromium, Firefox and WebKit. Precache stays under 290 KiB with about 1.0 KiB left, so Q-008 to Q-011 stay held. Rollback rule: any build put live must keep the schema v7 reader. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263 . Zero Notion calls or writes.
 
 ## Held
 

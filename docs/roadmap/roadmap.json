@@ -1,7 +1,7 @@
 {
  "meta": {
-  "App version": "1.4.0",
-  "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/dfc5e91\"><code>dfc5e91</code></a>",
+  "App version": "1.5.0",
+  "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/0453b13\"><code>0453b13</code></a>",
   "Claimable work": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/QUEUE.md\">QUEUE.md</a>",
   "Earlier program": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/SHIPPED_HISTORY.md\">shipped history</a>",
   "Last updated": "2026-12-23",
@@ -949,38 +949,71 @@
   {
    "gate": [
     {
-     "body_html": "The golden corpus stays 100% byte-identical on the new record model.",
+     "body_html": "The golden corpus stays 100% byte-identical on the new record model, with all 71 NFM cases and 1,000 generated notes.",
      "children": [],
      "derived": null,
-     "evidence": [],
-     "status": "🔵",
-     "status_key": "queued",
-     "status_kind": "open",
-     "status_label": "Planned or queued",
+     "evidence": [
+      {
+       "kind": "commit",
+       "ref": "e761bcf",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+      },
+      {
+       "kind": "link",
+       "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263",
+       "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263"
+      }
+     ],
+     "status": "🌐",
+     "status_key": "live",
+     "status_kind": "landed",
+     "status_label": "Live or deployed",
      "title": "",
      "title_html": ""
     },
     {
-     "body_html": "Saving one note in a 5,000-note vault takes under 20 ms on schema v7; local storage-layer runs on v6 measured 1 ms p95.",
+     "body_html": "Saving one note in a 5,000-note vault takes under 20 ms on schema v7; the median save took 0.8 ms in Chromium, 1 ms in Firefox and 2 ms in WebKit, and the slowest took 6 ms.",
      "children": [],
      "derived": null,
-     "evidence": [],
-     "status": "🔵",
-     "status_key": "queued",
-     "status_kind": "open",
-     "status_label": "Planned or queued",
+     "evidence": [
+      {
+       "kind": "commit",
+       "ref": "e761bcf",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+      },
+      {
+       "kind": "link",
+       "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263",
+       "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263"
+      }
+     ],
+     "status": "🌐",
+     "status_key": "live",
+     "status_kind": "landed",
+     "status_label": "Live or deployed",
      "title": "",
      "title_html": ""
     },
     {
-     "body_html": "Backup and export both round-trip with zero differences.",
+     "body_html": "Backup and export both round-trip with zero differences, in every pairing of schema v6 and v7.",
      "children": [],
      "derived": null,
-     "evidence": [],
-     "status": "🔵",
-     "status_key": "queued",
-     "status_kind": "open",
-     "status_label": "Planned or queued",
+     "evidence": [
+      {
+       "kind": "commit",
+       "ref": "e761bcf",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+      },
+      {
+       "kind": "link",
+       "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263",
+       "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263"
+      }
+     ],
+     "status": "🌐",
+     "status_key": "live",
+     "status_kind": "landed",
+     "status_label": "Live or deployed",
      "title": "",
      "title_html": ""
     }
@@ -1009,14 +1042,20 @@
        "title_html": "Order of Phase 2 and Phase 3"
       },
       {
-       "body_html": "Dave decides, once the migration has its test evidence; until then stored notes stay on schema v6.",
+       "body_html": "Dave said on December 23 to complete the phase through deployment. Each vault converts only when its owner accepts the offer.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🟣",
-       "status_key": "decision",
-       "status_kind": "blocked",
-       "status_label": "Decision required",
+       "evidence": [
+        {
+         "kind": "doc",
+         "ref": "docs/architecture/record_model_v7.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/architecture/record_model_v7.md"
+        }
+       ],
+       "status": "✅",
+       "status_key": "verified",
+       "status_kind": "closed",
+       "status_label": "Complete and verified",
        "title": "Moving live notes to v7",
        "title_html": "Moving live notes to v7"
       }
@@ -1056,74 +1095,140 @@
        "title_html": "Per-note storage keys"
       },
       {
-       "body_html": "Give every block type a persistent ID.",
+       "body_html": "Every block of every type has a permanent ID that survives edits, moves and restores.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "e761bcf",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/architecture/record_model_v7.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/architecture/record_model_v7.md"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Block records",
        "title_html": "Block records"
       },
       {
-       "body_html": "Add real types, including date range, person and files.",
+       "body_html": "Twenty types, including date range, person and files, read from exactly the bytes in the frontmatter.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "e761bcf",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/architecture/record_model_v7.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/architecture/record_model_v7.md"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Typed property records",
        "title_html": "Typed property records"
       },
       {
-       "body_html": "Read parents, links and relations from one index with a visible rebuild action.",
+       "body_html": "Links, embeds, parents and relations share one index with a rebuild command in the palette.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "e761bcf",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/architecture/record_model_v7.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/architecture/record_model_v7.md"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Single edge index",
        "title_html": "Single edge index"
       },
       {
-       "body_html": "Prove records and Markdown convert both ways without loss.",
+       "body_html": "Records and Markdown convert both ways byte for byte.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "e761bcf",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/nfm.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/nfm.md"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "NFM projection",
        "title_html": "NFM projection"
       },
       {
-       "body_html": "Replace the flat config bag to prepare for spaces.",
+       "body_html": "Each setting names its owner, the person or the vault, which prepares for spaces.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "e761bcf",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/architecture/record_model_v7.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/architecture/record_model_v7.md"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Typed settings record",
        "title_html": "Typed settings record"
       },
       {
-       "body_html": "Run once, behind a backup prompt and revision protection.",
+       "body_html": "One transaction behind a verified backup, with the old vault archived.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "e761bcf",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/e761bcf"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263",
+         "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Migration from v6 to v7",
        "title_html": "Migration from v6 to v7"
       }
@@ -1131,21 +1236,52 @@
      "log": false,
      "title": "Record model",
      "title_html": "Record model"
+    },
+    {
+     "items": [
+      {
+       "body_html": "Aliases have one home in storage; the in-memory reconciler stays until schema v6 vaults are no longer edited.",
+       "children": [],
+       "derived": null,
+       "evidence": [],
+       "status": "🔵",
+       "status_key": "queued",
+       "status_kind": "open",
+       "status_label": "Planned or queued",
+       "title": "Remove the alias reconciler",
+       "title_html": "Remove the alias reconciler"
+      },
+      {
+       "body_html": "The tree still reads each note's parent directly because it renders before the index loads.",
+       "children": [],
+       "derived": null,
+       "evidence": [],
+       "status": "🔵",
+       "status_key": "queued",
+       "status_kind": "open",
+       "status_label": "Planned or queued",
+       "title": "Sidebar tree on the edge index",
+       "title_html": "Sidebar tree on the edge index"
+      }
+     ],
+     "log": false,
+     "title": "Left for later",
+     "title_html": "Left for later"
     }
    ],
    "name": "Record model, schema v7",
    "name_html": "Record model, schema v7",
    "notes_html": [],
    "progress": {
-    "closed": 1,
-    "landed": 1,
-    "total": 9
+    "closed": 2,
+    "landed": 7,
+    "total": 11
    },
-   "status": "🚧",
-   "status_key": "building",
-   "status_kind": "active",
-   "status_label": "Hands-on work underway",
-   "tag": "",
+   "status": "🌐",
+   "status_key": "live",
+   "status_kind": "landed",
+   "status_label": "Live or deployed",
+   "tag": "v1.5.0",
    "version": "2.2"
   },
   {
@@ -1216,7 +1352,7 @@
     {
      "items": [
       {
-       "body_html": "Dave decides whether to raise the 290 KiB cap; 121 bytes are left and Q-008 to Q-011 are held on it.",
+       "body_html": "Dave decides whether to raise the 290 KiB cap, which holds Q-008 to Q-011. About 1.0 KiB is left, and about 10 KiB of what it counts is not stored offline.",
        "children": [],
        "derived": null,
        "evidence": [],
@@ -1457,14 +1593,20 @@
        "title_html": "Obsidian Bases adapter"
       },
       {
-       "body_html": "The Unreleased section is empty although Q-005 to Q-007 are live.",
+       "body_html": "Release 1.5.0 lists Q-005 to Q-007.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.5.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.5.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Changelog and release for the December 22 views",
        "title_html": "Changelog and release for the December 22 views"
       }
@@ -1479,7 +1621,7 @@
    "notes_html": [],
    "progress": {
     "closed": 0,
-    "landed": 5,
+    "landed": 6,
     "total": 14
    },
    "status": "🟣",
@@ -2418,8 +2560,8 @@
    "Live: <a href=\"https://systembydave.com/noteforge/\">systembydave.com/noteforge</a>",
    "Copy: <a href=\"https://davehomeassist.github.io/noteforge/\">GitHub Pages mirror</a>",
    "Notion parity: <a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md\">14 pass, 13 partial, 5 fail</a>",
-   "Startup shell: 73.3 of 98 KiB",
-   "Offline precache: 121 bytes left"
+   "Startup shell: 74.7 of 98 KiB",
+   "Offline precache: about 1.0 KiB left of 290"
   ],
   "heading": "Vision",
   "more_html": [

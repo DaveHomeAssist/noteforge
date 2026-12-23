@@ -2,8 +2,8 @@
 
 Owner: Dave Robertson
 Last updated: 2026-12-23
-Baseline: `dfc5e91`
-App version: 1.4.0
+Baseline: `0453b13`
+App version: 1.5.0
 Numbering: Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags
 Scope and requirements: [NoteForge 2 phased plan](docs/roadmap/NOTEFORGE_2_ROADMAP.md)
 Claimable work: [QUEUE.md](QUEUE.md)
@@ -22,8 +22,8 @@ The confirmed long term target (Dave, 2026-10-17) is to support the database wor
 - Live: [systembydave.com/noteforge](https://systembydave.com/noteforge/)
 - Copy: [GitHub Pages mirror](https://davehomeassist.github.io/noteforge/)
 - Notion parity: [14 pass, 13 partial, 5 fail](docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md)
-- Startup shell: 73.3 of 98 KiB
-- Offline precache: 121 bytes left
+- Startup shell: 74.7 of 98 KiB
+- Offline precache: about 1.0 KiB left of 290
 
 ### Advantages
 
@@ -106,29 +106,35 @@ tag: v1.3.0
 
 ## Release 2.2: Record model, schema v7
 
-status: 🚧
+status: 🌐
 goal: Replace the Markdown string as the record with blocks and typed properties, keeping Markdown as a lossless projection.
+tag: v1.5.0
 
 ### Decision
 
 - [✅] **Order of Phase 2 and Phase 3** — Dave chose the record model next on December 23, ahead of more Collections work (Q-014). <!-- evidence: QUEUE.md -->
-- [🟣] **Moving live notes to v7** — Dave decides, once the migration has its test evidence; until then stored notes stay on schema v6.
+- [✅] **Moving live notes to v7** — Dave said on December 23 to complete the phase through deployment. Each vault converts only when its owner accepts the offer. <!-- evidence: docs/architecture/record_model_v7.md -->
 
 ### Record model
 
 - [🌐] **Per-note storage keys** — Each note saves under its own versioned key in one transaction, shipped early with the durable-write repair. <!-- evidence: 1f98bf2 docs/implementation/durable_writes.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
-- [🔵] **Block records** — Give every block type a persistent ID.
-- [🔵] **Typed property records** — Add real types, including date range, person and files.
-- [🔵] **Single edge index** — Read parents, links and relations from one index with a visible rebuild action.
-- [🔵] **NFM projection** — Prove records and Markdown convert both ways without loss.
-- [🔵] **Typed settings record** — Replace the flat config bag to prepare for spaces.
-- [🔵] **Migration from v6 to v7** — Run once, behind a backup prompt and revision protection.
+- [🌐] **Block records** — Every block of every type has a permanent ID that survives edits, moves and restores. <!-- evidence: e761bcf docs/architecture/record_model_v7.md -->
+- [🌐] **Typed property records** — Twenty types, including date range, person and files, read from exactly the bytes in the frontmatter. <!-- evidence: e761bcf docs/architecture/record_model_v7.md -->
+- [🌐] **Single edge index** — Links, embeds, parents and relations share one index with a rebuild command in the palette. <!-- evidence: e761bcf docs/architecture/record_model_v7.md -->
+- [🌐] **NFM projection** — Records and Markdown convert both ways byte for byte. <!-- evidence: e761bcf docs/spec/nfm.md -->
+- [🌐] **Typed settings record** — Each setting names its owner, the person or the vault, which prepares for spaces. <!-- evidence: e761bcf docs/architecture/record_model_v7.md -->
+- [🌐] **Migration from v6 to v7** — One transaction behind a verified backup, with the old vault archived. <!-- evidence: e761bcf https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263 -->
+
+### Left for later
+
+- [🔵] **Remove the alias reconciler** — Aliases have one home in storage; the in-memory reconciler stays until schema v6 vaults are no longer edited.
+- [🔵] **Sidebar tree on the edge index** — The tree still reads each note's parent directly because it renders before the index loads.
 
 ### Exit gate
 
-- [🔵] The golden corpus stays 100% byte-identical on the new record model.
-- [🔵] Saving one note in a 5,000-note vault takes under 20 ms on schema v7; local storage-layer runs on v6 measured 1 ms p95.
-- [🔵] Backup and export both round-trip with zero differences.
+- [🌐] The golden corpus stays 100% byte-identical on the new record model, with all 71 NFM cases and 1,000 generated notes. <!-- evidence: e761bcf https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263 -->
+- [🌐] Saving one note in a 5,000-note vault takes under 20 ms on schema v7; the median save took 0.8 ms in Chromium, 1 ms in Firefox and 2 ms in WebKit, and the slowest took 6 ms. <!-- evidence: e761bcf https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263 -->
+- [🌐] Backup and export both round-trip with zero differences, in every pairing of schema v6 and v7. <!-- evidence: e761bcf https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263 -->
 
 ## Release 2.3: Collections and views
 
@@ -137,7 +143,7 @@ goal: Give Notion-class databases a home on plain files.
 
 ### Decision
 
-- [🟣] **Precache budget** — Dave decides whether to raise the 290 KiB cap; 121 bytes are left and Q-008 to Q-011 are held on it.
+- [🟣] **Precache budget** — Dave decides whether to raise the 290 KiB cap, which holds Q-008 to Q-011. About 1.0 KiB is left, and about 10 KiB of what it counts is not stored offline.
 
 ### Collections
 
@@ -156,7 +162,7 @@ goal: Give Notion-class databases a home on plain files.
 - [🔵] **Visible way into Collections** — Add a New collection button, menu entry and slash command ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 7).
 - [🔵] **Richer filters** — Add OR groups, comparisons and relative dates.
 - [🔵] **Obsidian Bases adapter** — Import and export table views as .base files.
-- [🔵] **Changelog and release for the December 22 views** — The Unreleased section is empty although Q-005 to Q-007 are live.
+- [🌐] **Changelog and release for the December 22 views** — Release 1.5.0 lists Q-005 to Q-007. <!-- evidence: https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.5.0 -->
 
 ### Exit gate
 
