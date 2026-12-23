@@ -50,6 +50,35 @@ test('upgrading keeps every note, setting and tombstone, and archives the old va
   });
 });
 
+test('upgrading keeps relations, formulas, view settings, charts and page order', async ({ browser }) => {
+  const at = '2026-09-01T00:00:00.000Z';
+  const note = (id, title, parentId, content) => ({ id, title, parentId, content, createdAt: at, updatedAt: at });
+  const result = await run(browser, 'upgradeKeepsEverything', [
+    note(
+      'gear',
+      'Gear',
+      null,
+      '---\nnoteforge_collection: true\nnoteforge_order: 2.5\ncollection_schema:\n  - name: Price\n    type: number\n  - name: Tax\n    type: formula\n    formula: round(Price * 0.1)\n  - name: Rack\n    type: relation\n    target: "[[Racks]]"\n---\n',
+    ),
+    note('amp', 'Amp "A"', 'gear', '---\nPrice: 0042\nRack:\n  - "[[FOH \\"left\\"]]"\nodd: "a: b"\n---\nBody\n'),
+    note(
+      'view',
+      'Costly',
+      'gear',
+      '---\nnoteforge_view: gallery\nview_filters:\n  - any:\n      - { property: Price, op: gt, values: ["10"] }\n      - formula: empty(Rack)\nview_hidden: [Tax]\nview_template: "[[Blank]]"\nview_later: { near: 1 }\n---\n',
+    ),
+    note('chart', 'Dash', null, 'Intro\n\n```nf-chart\nview: [[Costly]]\ntype: line\nlater: x\n```\n'),
+  ]);
+  expect(result).toMatchObject({
+    result: true,
+    schema: 7,
+    sameModel: true,
+    sameAfterReload: true,
+    problems: [],
+    archivedIntact: true,
+  });
+});
+
 test('block IDs survive edits, moves and reloads', async ({ browser }) => {
   const { before, after, content } = await run(browser, 'editsKeepBlockIds');
   const [first, second, third] = before.map(([, id]) => id);

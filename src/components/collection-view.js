@@ -1149,7 +1149,7 @@ export class CollectionView {
           'div',
           { class: 'cv__tl-track' },
           this.#openBtn(it.row, 'cv__tl-bar', {
-            style: 'left:' + it.leftPct.toFixed(2) + '%;width:' + it.widthPct.toFixed(2) + '%',
+            style: 'left:min(' + it.leftPct.toFixed(2) + '%, 100% - 12px);width:' + it.widthPct.toFixed(2) + '%',
             title: it.start + (it.end !== it.start ? ' to ' + it.end : ''),
           }),
         ),
