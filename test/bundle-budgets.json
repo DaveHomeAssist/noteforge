@@ -141,6 +141,14 @@
       ],
       "gzipBudget": 6144
     },
+    "collections": {
+      "description": "Collections: the live engine, every view, Structure Health, charts, .base import and export.",
+      "entries": [
+        "src/app/collections.js",
+        "src/components/collections-ui.js"
+      ],
+      "gzipBudget": 77824
+    },
     "precache": {
       "description": "Everything the service worker precaches for offline use (all of dist/ except sw.js itself).",
       "all": true,

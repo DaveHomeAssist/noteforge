@@ -227,18 +227,37 @@ export default defineConfig(({ command, isPreview }) => ({
     rolldownOptions: {
       output: {
         codeSplitting: {
+          // A group takes only the modules it names. Taking their imports too would pull
+          // shell modules into a lazy group, and the whole group into first paint.
+          includeDependenciesRecursively: false,
           groups: [
             { name: 'rolldown-runtime', test: /rolldown\/runtime/, priority: 10 },
             { name: 'yaml-vendor', test: /node_modules[\\/]yaml[\\/]/ },
             // Small shared modules, grouped by who loads them together: always at
             // first paint, right after it, with any dialog, and with any date view.
             // Fewer chunks compress better and cost fewer requests.
-            { name: 'notes', test: /src[\\/]utils[\\/](frontmatter|link-analysis)\.js/ },
             { name: 'modal', test: /src[\\/]components[\\/](modal|main-view)\.js/ },
             { name: 'dates', test: /src[\\/]utils[\\/](tasks|local-date)\.js/ },
+            // The dialogs of one route load as one file: about 9 KiB less offline.
+            {
+              name: 'daily-ui',
+              test: /src[\\/](components[\\/](quick-capture|task-dashboard|calendar)-view|core[\\/](capture|task)-service|utils[\\/](daily-workflow|capture))\.js/,
+            },
+            {
+              name: 'retrieval-ui',
+              test: /src[\\/](components[\\/](command-palette|(find-replace|saved-searches|archive|bulk-actions|link-tools)-view)|core[\\/](bulk|link)-operations|utils[\\/]find-replace)\.js/,
+            },
+            {
+              name: 'recovery-ui',
+              test: /src[\\/](components[\\/](history|backup)-view|core[\\/](revision-store|recovery-service|backup))\.js/,
+            },
+            {
+              name: 'workspace-ui',
+              test: /src[\\/](components[\\/](workspace|clipper|reconciliation)-view|core[\\/]reconciliation-service|utils[\\/]vault-import)\.js/,
+            },
             {
               name: 'shared',
-              test: /src[\\/](utils[\\/](helpers|frontmatter-boundary|wikilinks)|core[\\/]note-derived-index)|preload-helper/,
+              test: /src[\\/](utils[\\/](helpers|frontmatter|frontmatter-boundary|link-analysis|wikilinks)|core[\\/]note-derived-index)|preload-helper/,
             },
           ],
         },
