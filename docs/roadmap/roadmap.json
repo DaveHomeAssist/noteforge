@@ -1,7 +1,7 @@
 {
  "meta": {
   "App version": "1.4.0",
-  "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/7be859f\"><code>7be859f</code></a>",
+  "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/dfc5e91\"><code>dfc5e91</code></a>",
   "Claimable work": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/QUEUE.md\">QUEUE.md</a>",
   "Earlier program": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/SHIPPED_HISTORY.md\">shipped history</a>",
   "Last updated": "2026-12-23",
@@ -991,7 +991,25 @@
     {
      "items": [
       {
-       "body_html": "Dave decides: finish the record model next, or continue Collections on schema v6 (Q-014).",
+       "body_html": "Dave chose the record model next on December 23, ahead of more Collections work (Q-014).",
+       "children": [],
+       "derived": null,
+       "evidence": [
+        {
+         "kind": "doc",
+         "ref": "QUEUE.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/QUEUE.md"
+        }
+       ],
+       "status": "✅",
+       "status_key": "verified",
+       "status_kind": "closed",
+       "status_label": "Complete and verified",
+       "title": "Order of Phase 2 and Phase 3",
+       "title_html": "Order of Phase 2 and Phase 3"
+      },
+      {
+       "body_html": "Dave decides, once the migration has its test evidence; until then stored notes stay on schema v6.",
        "children": [],
        "derived": null,
        "evidence": [],
@@ -999,8 +1017,8 @@
        "status_key": "decision",
        "status_kind": "blocked",
        "status_label": "Decision required",
-       "title": "Order of Phase 2 and Phase 3",
-       "title_html": "Order of Phase 2 and Phase 3"
+       "title": "Moving live notes to v7",
+       "title_html": "Moving live notes to v7"
       }
      ],
      "log": false,
@@ -1119,14 +1137,14 @@
    "name_html": "Record model, schema v7",
    "notes_html": [],
    "progress": {
-    "closed": 0,
+    "closed": 1,
     "landed": 1,
-    "total": 8
+    "total": 9
    },
-   "status": "🟣",
-   "status_key": "decision",
-   "status_kind": "blocked",
-   "status_label": "Decision required",
+   "status": "🚧",
+   "status_key": "building",
+   "status_kind": "active",
+   "status_label": "Hands-on work underway",
    "tag": "",
    "version": "2.2"
   },

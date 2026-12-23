@@ -136,16 +136,16 @@
   - `done_when:` Spike report states whether the TipTap NFM round trip is byte-identical over the golden corpus, with bundle impact, and records the editor recommendation.
   - `notes:` Source: NOTEFORGE_2_ROADMAP.md Phase 4 decision ("two-week spike at the start of Phase 3"). Competes with Q-005–Q-011 for the same window; keep it lazy and within budgets. Done: `bc8d0be` on `main` adds `docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md` (docs only; no dependency, src or dist change). Byte-identical round trips over 53 docs (42 NFM corpus + 11 golden): NoteForge today 24/53, stock TipTap 7/53, custom NFM nodes 13/53, hybrid source-preserving blocks 53/53. Bundle: custom TipTap build 166,572 B gzip (162.7 KiB) vs current block editor 15,023 B (14.7 KiB); precached it would put precache 166,451 B over budget (121 B headroom now), and TipTap alone exceeds the 120 KB editor-route target. Recommendation: no-go for TipTap as the Phase 4 editor core under current budgets; keep and evolve the current block editor, revisit only if Dave's precache budget decision leaves room for about 150–167 KiB gzip. Deploy NoteForge green incl. visual, verify node 22/24, deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51043063024 . Zero Notion calls or writes.
 
-## Phase C — Phase 2 record model (schema v7), parked
+## Phase C — Phase 2 record model (schema v7), active
 
 - [ ] **Q-014** — Phase 2 record model, schema v7 (per-note keys, block IDs, typed properties, edge index, NFM projection, v6→v7 migration)
-  - `status:` `blocked`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
-  - `branch_or_pr:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-23T08:28:36Z`
+  - `lease_until:` `2026-12-23T10:28:36Z`
+  - `branch_or_pr:` `main`, in slices
   - `done_when:` Golden corpus byte-identical, single-note save in a 5,000-note vault < 20 ms, backup and export round-trip.
-  - `notes:` needs Dave: ordering decision. The roadmap makes Phase 3 depend on Phase 2, but Collections Sprint 1 shipped on schema v6 with frontmatter. Parked until Dave says whether Phase 2 comes before more Phase 3 work.
+  - `notes:` Decision (Dave, 2026-12-23 3:26 AM ET, "Phase 2 next"): Phase 2 comes before more Phase 3 work. Per-note storage keys already shipped in 1.3.0 (`1f98bf2`). The work lands on `main` in slices that keep stored notes on schema v6; the slice that migrates live notes to v7 waits for Dave's separate yes. Q-008 to Q-011 stay held.
 
 ## Held
 

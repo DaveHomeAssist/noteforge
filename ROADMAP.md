@@ -2,7 +2,7 @@
 
 Owner: Dave Robertson
 Last updated: 2026-12-23
-Baseline: `7be859f`
+Baseline: `dfc5e91`
 App version: 1.4.0
 Numbering: Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags
 Scope and requirements: [NoteForge 2 phased plan](docs/roadmap/NOTEFORGE_2_ROADMAP.md)
@@ -106,12 +106,13 @@ tag: v1.3.0
 
 ## Release 2.2: Record model, schema v7
 
-status: 🟣
+status: 🚧
 goal: Replace the Markdown string as the record with blocks and typed properties, keeping Markdown as a lossless projection.
 
 ### Decision
 
-- [🟣] **Order of Phase 2 and Phase 3** — Dave decides: finish the record model next, or continue Collections on schema v6 (Q-014).
+- [✅] **Order of Phase 2 and Phase 3** — Dave chose the record model next on December 23, ahead of more Collections work (Q-014). <!-- evidence: QUEUE.md -->
+- [🟣] **Moving live notes to v7** — Dave decides, once the migration has its test evidence; until then stored notes stay on schema v6.
 
 ### Record model
 
