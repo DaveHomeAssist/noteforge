@@ -1,5 +1,7 @@
 # NoteForge editor feedback and keyboard shortcut spec
 
+> **Code-grounded implementation spec:** [docs/implementation/editor_feedback_and_shortcuts_spec.md](../implementation/editor_feedback_and_shortcuts_spec.md) maps every item below to exact `file:line` references on `main` at `6be24be` and sequences the work into WP1 (shortcuts), WP2 (notes 1, 2, 5, 7), WP3 (right-click menu) and WP4 (columns and cross-block editing).
+
 Captured from Dave's notes on 2026-12-23. Checked against `main` at `e14ccba`.
 Author: grokbot:ground-lift. This is a docs-only note; no code changed.
 
