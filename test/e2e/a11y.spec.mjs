@@ -34,6 +34,12 @@ const SCANS = [
   { key: 'shell@768/light', surface: 'shell', theme: 'light', viewport: 768 },
   { key: 'shell@768/dark', surface: 'shell', theme: 'dark', viewport: 768 },
   { key: 'menu@768/light', surface: 'menu', theme: 'light', viewport: 768 },
+  ...['table', 'board', 'calendar', 'timeline', 'property'].map((name) => ({
+    key: `collection-${name}@390/light`,
+    surface: 'collection-' + name,
+    theme: 'light',
+    viewport: 390,
+  })),
 ];
 
 test.describe.configure({ mode: 'serial' });

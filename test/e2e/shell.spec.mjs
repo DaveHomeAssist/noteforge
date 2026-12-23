@@ -129,7 +129,7 @@ test('the overflow menu is a grouped WAI-ARIA menu driven from the keyboard', as
         nodes.map((node) => document.getElementById(node.getAttribute('aria-labelledby'))?.textContent),
       );
     expect(groups).toEqual(['Create', 'Views', 'Knowledge', 'Data', 'App']);
-    await expect(menu.getByRole('menuitem')).toHaveCount(17);
+    await expect(menu.getByRole('menuitem')).toHaveCount(18);
     await expect(menu.getByRole('separator')).toHaveCount(4);
 
     const focused = () => page.evaluate(() => document.activeElement?.id);

@@ -58,7 +58,7 @@ async function seed(page) {
 }
 
 async function openCollection(page, title) {
-  await page.getByRole('button', { name: '▦ ' + title }).click();
+  await page.locator('.collections-nav__item', { hasText: title }).first().click();
   await page.locator('#collection-view .cv__toolbar').waitFor({ state: 'visible' });
   const item = page.locator('#collection-view .cv__index-item', {
     hasText: title,

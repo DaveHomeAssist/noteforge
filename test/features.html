@@ -155,7 +155,7 @@
       blk.getAttribute('aria-controls') === menu.id && !!blk.getAttribute('aria-label'));
     check('slash options are grouped as Text, Lists, Insert',
       [...menu.querySelectorAll('[role="group"]')].map((g) => document.getElementById(g.getAttribute('aria-labelledby'))?.textContent).join() === 'Text,Lists,Insert');
-    check('every slash option has an icon', options.length === 15 && options.every((o) => o.querySelector('svg.icon use')));
+    check('every slash option has an icon', options.length === 17 && options.every((o) => o.querySelector('svg.icon use')));
     check('exactly one option is selected', selected() === 'Text');
     key(blk, 'ArrowDown');
     check('ArrowDown selects the next option without rebuilding the list', selected() === 'Heading 1' && menu.querySelector('[role="option"]') === options[0]);

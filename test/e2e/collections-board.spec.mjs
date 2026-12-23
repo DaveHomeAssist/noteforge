@@ -37,7 +37,7 @@ async function seed(page) {
 }
 
 async function openBoard(page) {
-  await page.getByRole('button', { name: '▦ DB | Q006' }).click();
+  await page.locator('.collections-nav__item', { hasText: 'DB | Q006' }).first().click();
   await page.locator('#collection-view .cv__toolbar').waitFor({ state: 'visible' });
   const item = page.locator('#collection-view .cv__index-item', { hasText: 'DB | Q006' });
   if (await item.count()) await item.click();

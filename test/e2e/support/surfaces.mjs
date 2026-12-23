@@ -3,6 +3,7 @@
 // /noteforge/) with the suite's fixed clock, so the seeded sample notes, their
 // timestamps, and the open note are identical on every run.
 import { activatedAppContext } from './activated-vault.mjs';
+import { openCollection, seedEquipment, waitForNav } from './collections.mjs';
 import { captureRuntimeErrors, previewRoot, TIMEOUT } from './runtime.mjs';
 
 export const VIEWPORTS = {
@@ -39,6 +40,14 @@ async function openFromMenu(page, buttonSelector) {
 
 async function visible(page, selector) {
   await page.locator(selector).first().waitFor({ state: 'visible', timeout: TIMEOUT });
+}
+
+async function equipment(page, type = 'table') {
+  const ids = await seedEquipment(page);
+  await waitForNav(page, 'Equipment');
+  await openCollection(page, 'Equipment');
+  if (type !== 'table') await page.locator('#collection-view .cv__type').selectOption(type);
+  return ids;
 }
 
 /** name → how to reach it from the booted shell. */
@@ -139,6 +148,65 @@ export const SURFACES = {
     await page.locator('.editor__blocks .blk:visible').first().click();
     await page.keyboard.press('Control+/');
     await visible(page, '.blk-actions [role="menuitem"]');
+  },
+  // Collections: a grouped table with its filter panel and property menu open, every other view,
+  // the property editor, the row picker, Structure Health and a chart in a note.
+  'collection-table': async (page) => {
+    await equipment(page);
+    await page.locator('[data-k="filters"]').click();
+    await page.locator('[data-k="group"]').selectOption('Status');
+    await page.locator('[data-k="add"]').click();
+    await page.locator('[data-k="menu-properties"]').click();
+    await visible(page, '#collection-view .cv__group-row');
+  },
+  'collection-board': async (page) => {
+    await equipment(page, 'board');
+    await visible(page, '#collection-view .cv__card');
+  },
+  'collection-list': async (page) => {
+    await equipment(page, 'list');
+    await visible(page, '#collection-view .cv__list-row');
+  },
+  'collection-gallery': async (page) => {
+    await equipment(page, 'gallery');
+    await visible(page, '#collection-view .cv__gcard');
+  },
+  'collection-calendar': async (page) => {
+    await equipment(page, 'calendar');
+    await visible(page, '#collection-view .cv__cal-item');
+  },
+  'collection-timeline': async (page) => {
+    await equipment(page, 'timeline');
+    await visible(page, '#collection-view .cv__tl-bar');
+  },
+  'collection-property': async (page) => {
+    await equipment(page);
+    await page.locator('[data-k="menu-properties"]').click();
+    await page.getByRole('button', { name: 'Edit Value' }).click();
+    await visible(page, '.cv-dialog');
+  },
+  'collection-picker': async (page) => {
+    const ids = await equipment(page);
+    await page.locator(`[data-row="${ids.rows['Cable trunk']}"] [data-col="Rack"]`).click();
+    await visible(page, '.cv-pick input');
+  },
+  'structure-health': async (page) => {
+    const ids = await equipment(page);
+    await page.evaluate((parentId) => {
+      window.app.db.createNote({ title: 'Loose', content: 'See [[Nowhere]].', parentId });
+      window.app.db.createNote({ title: 'Copy', content: '---\nAsset ID: A-101\nQuantity: "4"\n---\n', parentId });
+    }, ids.equipment);
+    await page.locator('[data-k="menu-more"]').click();
+    await page.getByRole('button', { name: 'Structure Health' }).click();
+    await visible(page, '#health-view .health__list');
+  },
+  chart: async (page) => {
+    await seedEquipment(page);
+    await page.evaluate(() => {
+      const content = 'Intro\n\n```nf-chart\nview: [[Equipment]]\nmeasure: sum\nproperty: Value\n```\n';
+      window.app.openNote(window.app.db.createNote({ title: 'Dashboard', content }).id);
+    });
+    await visible(page, '.nf-chart__bar');
   },
   // A notice with an action, as after moving a note to Trash.
   toast: async (page) => {

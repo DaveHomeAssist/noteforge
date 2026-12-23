@@ -73,6 +73,7 @@ export default defineConfig({
         "collections-table.spec.mjs",
         "collections-board.spec.mjs",
         "collections-views.spec.mjs",
+        "collections-depth.spec.mjs",
       ],
     },
     { name: "a11y", testMatch: "a11y.spec.mjs" },

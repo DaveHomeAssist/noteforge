@@ -30,7 +30,7 @@ async function seed(page, rowCount) {
 }
 
 async function openTable(page, ids) {
-  await page.getByRole('button', { name: '▦ DB | Q005' }).click();
+  await page.locator('.collections-nav__item', { hasText: 'DB | Q005' }).first().click();
   await page.locator('#collection-view .cv__table').waitFor({ state: 'visible' });
   const item = page.locator('#collection-view .cv__index-item', { hasText: 'DB | Q005' });
   if (await item.count()) await item.click();
