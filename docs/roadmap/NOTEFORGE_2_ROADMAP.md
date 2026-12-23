@@ -1,7 +1,9 @@
 # NoteForge 2 — roadmap and phased implementation plan
 
 Status: proposed 2026-09-25. Companion audit: [`docs/audit/2026-09-25_comprehensive_audit.md`](../audit/2026-09-25_comprehensive_audit.md).
-Owner: Dave Robertson. Supersedes the "Round" and "Daily-driver program" sections of `ROADMAP.md` for planning purposes; that file keeps the shipped history.
+Owner: Dave Robertson. Supersedes the "Round" and "Daily-driver program" plans, which are kept in [`SHIPPED_HISTORY.md`](SHIPPED_HISTORY.md).
+
+Live status, with proof per item, is in [`ROADMAP.md`](../../ROADMAP.md). This document keeps the scope, requirements and exit criteria.
 
 Scope: turn the shipped 20-feature local-first daily driver into a visually distinctive, organizationally superior alternative to Notion, ClickUp, and Confluence without giving up local-first ownership, Markdown portability, or the recovery guarantees that already exist.
 
@@ -37,7 +39,7 @@ Differentiators none of the three do well (from the competitive analysis, Append
 
 Cloud sync and collaboration remain an explicit late bet (Phase 8), designed for from Phase 2 onward but never a prerequisite for daily use.
 
-## 2. Principles (supersede the four in `ROADMAP.md`)
+## 2. Principles (supersede the four in `SHIPPED_HISTORY.md`)
 
 1. Local-first, own-your-data. No mandatory backend, account, or telemetry.
 2. NFM is the portable authority. New structure ships with a spec section and a round-trip corpus before UI.

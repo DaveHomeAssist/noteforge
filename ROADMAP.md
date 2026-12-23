@@ -1,290 +1,272 @@
-# 🗺️ NoteForge — Roadmap
+# NoteForge 2 Roadmap
 
-A phased plan for the next several rounds of features and upgrades. Each round is
-a coherent theme that can ship on its own; ordering reflects dependencies and
-risk, not a fixed schedule. Reprioritize freely — this is a guide, not a contract.
+Owner: Dave Robertson
+Last updated: 2026-12-23
+Baseline: main at `7d521c8`, app version 1.4.0
+Numbering: Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags
+Scope and requirements: [NoteForge 2 phased plan](docs/roadmap/NOTEFORGE_2_ROADMAP.md)
+Claimable work: [QUEUE.md](QUEUE.md)
+Earlier program: [shipped history](docs/roadmap/SHIPPED_HISTORY.md)
 
-## Next program — NoteForge 2 (proposed 2026-09-25)
+## Vision
 
-The 20-feature daily-driver program below is shipped. The next program is planned in
-two documents:
+NoteForge 2 joins Notion's block model, Obsidian's ownership and Linear's polish in one local-first workspace. The confirmed long term target (Dave, 2026-10-17) is to support the database workflows he depends on in Notion today, without giving up local ownership, Markdown portability or recovery.
 
-- [Comprehensive audit, 2026-09-25](docs/audit/2026-09-25_comprehensive_audit.md) —
-  verified state, capabilities, shortcomings (release, architecture, visual/UX,
-  competitive, quality engineering), keep/replace decisions, and risk register.
-- [NoteForge 2 roadmap and phased plan](docs/roadmap/NOTEFORGE_2_ROADMAP.md) — ten
-  phases from release safety and a design system through a schema v7 record model,
-  collections and views, a schema-based editor core, work management, spaces, search
-  and AI, optional sync, and platform work.
+### Facts
 
-Headline: strangler-fig rewrite behind the existing data layer. Phase 0 (release
-safety, tooling, golden corpus, budget policy) starts first; the canonical deploy is
-currently behind the mirror and needs automated sync.
+- Live app: [systembydave.com/noteforge](https://systembydave.com/noteforge/), with a [GitHub Pages mirror](https://davehomeassist.github.io/noteforge/).
+- Notion parity: 14 of 32 workflows pass, 13 are partial and 5 fail in the [parity checklist](docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md).
+- Size limits: the startup shell uses 73.3 of 98 KiB; the offline precache uses 296,839 of 296,960 bytes.
 
-## Where we are today
+### Advantages
 
-Local-first notes app currently using Vite and browser-loaded JS. Frameworks or
-stronger architecture remain available when the product calls for them. Shipped:
+- **One object model** — A page, a row, a task and a calendar item are the same thing seen through different views.
+- **Plain-text authority** — Every structure has a documented Markdown and YAML form, so nothing is trapped in the app.
+- **A real design system** — Tokens, icons, focus states and motion rules cover every surface in light and dark, from 390 px to ultrawide.
 
-- **Block editor** — paragraph, H1–H3, bulleted/numbered/to-do lists, quote, code,
-  divider, date blocks; slash menu, markdown shortcuts, full keyboard model,
-  undo/redo, drag-reorder, paste-explode.
-- **Knowledge graph** — `[[wikilinks]]` + autocomplete, derived backlinks, a
-  force-directed graph view.
-- **Retrieval** — tags + tag filter, full-text search with highlighting.
-- **Presentation** — dark/light theme, per-note banner covers (gradient / upload /
-  URL), JSON export/import.
-- **Durability** — IndexedDB persistence (with localStorage migration + fallback),
-  a `schemaVersion` migration runner, soft-delete Trash (restore / purge), and a
-  strict production Content-Security-Policy. *(Round 1 — shipped.)*
-- **Architecture** — markdown is the source of truth (`blocks.js` parse/serialize);
-  banner/tags/deletedAt are note metadata; pure data layer decoupled from the DOM
-  renderer; async persistence behind a coalescing write queue.
-- **Retrieval & organization** — command palette (`Ctrl/⌘+P`), fuzzy + scoped search,
-  pin & sort, and note templates. *(Round 2 — shipped.)*
-- **Editor depth** — image blocks (drop/paste/upload), callouts, tables, and block
-  multi-select. *(Round 3 — shipped.)*
-- **Reach & polish** — installable PWA + offline service worker, light/dark/system
-  theme, a Settings panel (font/width/autosave/default-template), an off-canvas mobile
-  sidebar, and an accessibility pass. *(Round 4 — shipped.)*
-- **Deferred depth (now shipped)** — **nested notes** (parent/child outline in the
-  sidebar with collapse, add-child, and drag-to-nest), a **first-class editable table**
-  grid and **collapsible toggles** in the editor, and **performance** work (a
-  virtualized note list + a node-budgeted graph for large vaults). *(Depth round — shipped.)*
-- **Quality** — 425 Node checks (`npm test`) + 394 browser feature assertions,
-  15 integrated recovery checks, 16 integrated Phase 2 checks, 17 integrated
-  Phase 3 checks, 28 integrated Phase 4 checks, 14 integrated Phase 5 checks at
-  390 px/200%-equivalent width, 18 integrated Phase 6 checks, 12 integrated
-  Phase 7 cross-feature/scale/accessibility/security checks, and ten production/
-  offline checks
-  (`npm run test:browser`, headless via
-  Playwright), gated in CI on pull requests
-  and every main push; an
-  adversarial-review workflow is part of the dev loop, and a recent audit pass fixed
-  14 verified issues (round-trip corruption, keyboard/ARIA gaps, a silent-save-failure
-  warning, and navigation dead-ends).
+## Release 2.0: Foundation and release safety
 
-## Guiding principles (keep these as we grow)
+status: 🟡
+goal: Make the rewrite safe to start and keep the two live sites identical.
+tag: v1.2.0
 
-1. **Local-first, own-your-data.** No mandatory backend; the DB is portable.
-2. **Markdown stays the source of truth.** New content features must round-trip
-   losslessly through `parse()`/`serialize()`; metadata lives on the note.
-3. **Earn every dependency.** Stay vanilla unless a feature genuinely needs a
-   library (e.g. a real WYSIWYG core) — and justify it.
-4. **Tested + reviewed.** Every substantive change gets round-trip/feature tests,
-   an adversarial review, and a visual check before it's "done."
+### Release safety
 
-## Daily-driver program (approved sequence)
+- [✅] **Accessibility and theme quick fixes** — Labels, skip link, light default and theme before first paint are in place. <!-- evidence: 2db5af1 b18407c docs/roadmap/sprints/2026-09-27_phase0_sprint3.md -->
+- [✅] **Automated canonical sync** — Each main deploy dispatches a sync to systembydave.com, with a nightly drift check. <!-- evidence: docs/roadmap/sprints/2026-09-27_phase0_sprint3.md -->
+- [✅] **Toolchain pins** — Node 22 is pinned and CI runs on Node 22 and 24. <!-- evidence: docs/roadmap/sprints/2026-09-26_phase0_sprint2.md -->
+- [✅] **Static gates** — Biome and a type error ratchet run in CI before the tests. <!-- evidence: docs/roadmap/sprints/2026-09-27_phase0_sprint3.md -->
+- [✅] **Browser test harness** — Playwright, axe and screenshot baselines run with a fixed clock. <!-- evidence: 00ab8f7 docs/roadmap/sprints/2026-09-27_phase0_sprint3.md -->
+- [✅] **Golden corpus and NFM spec v1** — Today's parser behavior is frozen in executable form. <!-- evidence: docs/spec/nfm.md docs/roadmap/sprints/2026-09-26_phase0_sprint2.md -->
+- [✅] **Budget policy v2** — Gzip budgets apply per route, with a raise procedure and a log. <!-- evidence: docs/implementation/performance_budgets.md -->
+- [✅] **Release automation** — A version bump on main tags the commit and publishes a GitHub Release. <!-- evidence: 13455e2 https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.2.0 -->
 
-The current product program keeps NoteForge local-first and offline while adding
-20 daily-driver capabilities. Cloud sync, collaboration, mandatory accounts, and
-background two-way folder sync remain excluded. The detailed acceptance contract
-is in `docs/implementation/feature_acceptance_matrix.md`.
+### Repository settings
 
-1. **Phase 0 — Baseline, contracts, and release controls. ✅** Schema-version-3
-   preservation fixtures, architecture decisions, performance/storage budgets,
-   and the two-repository release checklist.
-2. **Phase 1 — Revision history and Backup Center. ✅** Durable post-save
-   revisions; content-addressed retention/GC; restore and restore-as-copy safety;
-   rolling local snapshots; storage/quota health; and complete SHA-256-verified,
-   previewed portable backups now precede every later mutation feature.
-3. **Phase 2 — Link integrity and knowledge navigation. ✅** Rename-safe links,
-   aliases, outline, contextual backlinks, mentions, and back/forward/recents.
-4. **Phase 3 — Retrieval, lifecycle, and bulk operations. ✅** Saved searches,
-   Archive, find/replace, and ID-based bulk actions.
-5. **Phase 4 — Daily workflow, capture, tasks, and calendar. ✅** Idempotent Daily
-   notes, Quick Capture/share intake, `@due()` tasks, dashboard, and calendar.
-6. **Phase 5 — Properties and precise references. ✅** Lossless YAML frontmatter,
-   typed properties, block IDs/links, and bounded sanitized transclusion.
-7. **Phase 6 — Multi-note and external research workflows. ✅** Tabs/two-pane
-   workspace, bookmarklet clipper, and manual previewed folder reconciliation.
-8. **Phase 7 — Integration hardening. ✅** Full migration corpus, 1,000-note
-   performance, incremental derived indexes, accessibility, security, and
-   cross-feature recovery scenarios.
-9. **Phase 8 — Canonical release.** Exact-SHA mirror and System by Dave builds,
-   provenance/hash parity, service-worker update proof, offline reload, and fresh
-   desktop/390 px live verification.
+- [🟣] **Branch protection on main** — Dave decides: the plan requires pull requests, while the current delivery rule is to push straight to main.
+- [⚪️] **Dependabot alerts** — The alerts setting could not be read from this session.
+- [🟣] **Leftover branch cleanup** — Dave decides: 8 branches remain besides main, tracked as Q-015 in the queue.
 
-Each phase ships only as a complete vertical slice with migrations, lossless
-round trips, recovery, Node/browser/build/audit gates, accessibility proof, and
-focused commit/provenance. Phase dependencies are intentional; quick wins do not
-bypass the recovery and syntax contracts that make them safe.
+### Exit gate
 
----
+- [✅] Every pull request runs all 7 gates: Biome, tsc, unit, Playwright, axe, visual and budget. <!-- evidence: docs/roadmap/sprints/2026-09-27_phase0_sprint3.md -->
+- [✅] The v1.1.0 tag exists and points at the release commit. <!-- evidence: a8111b3 -->
+- [🟡] Both live sites carry the same build stamp; on Dec 23 they read `15be0ab` and `bc8d0be`, which differ only in QUEUE.md.
 
-## Round 1 — Foundations & durability ✅ *(shipped)*
+## Release 2.1: Design system and app shell
 
-*Theme: make the data layer safe and scalable before piling on features. Highest
-technical risk, lowest user-visible flash — do it first.*
+status: 🟡
+goal: Ship a new shell around the existing editor and data layer without changing storage.
+tag: v1.3.0
 
-**All items below shipped:** IndexedDB behind `storage.js` (async, blob-friendly)
-with lazy localStorage migration + fallback; `schemaVersion` + a pure migration
-runner (`migrations.js`); soft-delete Trash (restore / delete-forever / empty,
-with a menu badge); a strict production Content-Security-Policy (dev-permissive
-for HMR, injected by `vite.config.js`); and CI (`.github/workflows/deploy.yml`) that
-builds and runs both the Node and headless-browser suites on every push.
+### Shipped shell
 
-- **IndexedDB persistence** behind `storage.js`. `localStorage` caps at ~5 MB for
-  the whole DB; banner uploads (data URLs) and a growing vault will hit that wall.
-  Move to IndexedDB (async, ~hundreds of MB, blob-friendly). Keep the `storage`
-  interface; add a one-time migration from `localStorage`.
-- **Schema versioning + migrations.** Add a `schemaVersion` to the stored payload
-  and a tiny migration runner, so future format changes are safe.
-- **Data safety: trash + recovery.** Soft-delete (deleted notes go to a Trash with
-  restore + purge) instead of the current hard `confirm()` delete. Guards against
-  accidental loss of the only copy.
-- **Content-Security-Policy** meta/header. Closes the residual "external `url()`
-  fetch" surface the banner review flagged and hardens `data:`/`img` handling.
-- **CI + automated browser tests.** GitHub Actions: `npm ci && npm run build &&
-  npm test`, plus run `test/features.html` headlessly (Playwright or
-  `chrome --headless`) so the 306 assertions gate every push instead of being
-  run by hand.
+- [🌐] **Design tokens** — Every text and background pair meets AA contrast in both themes. <!-- evidence: 8361ba3 c92875a https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **In-app dialogs and notices** — They replace the browser's alert and confirm, with undo for Trash. <!-- evidence: 0d95122 https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Icon sprite** — Lucide icons replace emoji and glyphs in the interface. <!-- evidence: 6836dca 53cd1fd https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Icon rail and sidebar** — The sidebar collapses and resizes, and phones get a bottom bar. <!-- evidence: 05405ff https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Main-area views** — Tasks, Calendar, Archive and Trash are no longer modals. <!-- evidence: dd1f2ad f17b5d4 https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Menus v2** — The slash, block action and More actions menus are grouped and work from the keyboard. <!-- evidence: 70845be 2c6198d dd42809 https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Command palette v2** — Results are grouped, with key chips and a preview. <!-- evidence: d514f25 603415a https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Enter motion** — Dialogs and menus fade in over 120 to 180 ms and respect reduced motion. <!-- evidence: 185c5f3 https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🌐] **Context panel toggle** — The outline and backlinks column can be hidden, and the choice persists. <!-- evidence: 55f44a4 docs/implementation/context_panel.md -->
+- [🌐] **Component clarity** — Rail, breadcrumb, tabs, note header and library controls are simplified. <!-- evidence: cf5a8de docs/implementation/component_clarity.md -->
 
-**Done when:** notes + images persist in IndexedDB with a clean migration, deleting
-is recoverable, and CI runs unit + browser tests green on every push.
+### Open shell work
 
----
+- [🔵] **Sidebar sections and ARIA tree** — Add Favorites, Recents, Collections, Views and Tags as sections with keyboard tree navigation.
+- [🔵] **Page icon** — Add the one new note field this phase allows.
+- [🔵] **Typography** — Self-host a variable interface font outside the initial shell.
+- [🔵] **Field and Dialog primitives** — Replace the remaining one-off form and footer styles.
+- [🔵] **Ultrawide layouts** — Open context by default at 1920 px and support three panes from 2560 px.
+- [🔵] **Nested palette actions** — Let a result open its own list of actions.
+- [🔵] **Reorder and drag motion** — Animate list reorder, block drag and the splitter.
+- [🔵] **Density modes** — Add the two density settings to the tokens.
 
-## Round 2 — Organization & retrieval at scale ✅ *(mostly shipped)*
+### Exit gate
 
-*Theme: the editor is strong, but finding and organizing many notes is still flat.*
+- [🌐] axe reports zero violations across every scanned surface in both themes. <!-- evidence: test/e2e/a11y-baseline.json https://github.com/DaveHomeAssist/noteforge/actions/runs/51043063024 -->
+- [🟣] Dave approves the visual baselines at 390, 768, 1440, 1920 and 2560 px in both themes.
+- [🔵] Lighthouse accessibility and best practices both score at least 95; no Lighthouse run is recorded yet.
 
-**Shipped:** a **command palette** (`Ctrl/⌘+P`) blending fuzzy note-open, commands
-(`>`), and heading jump (`#`); **ranked + scoped search** (`tag:`, `in:title`,
-`has:banner`, `is:pinned`) with fuzzy highlighting; **pin** (float to top) and
-**sort** (updated / created / title); and **templates** (daily / meeting / project).
-**Nested notes** (originally deferred here) later shipped in the depth round: a
-parent/child outline in the sidebar with collapse/expand (persisted), add-child, and
-drag-to-nest — see below.
+## Release 2.2: Record model, schema v7
 
-- **Command palette** (`Ctrl/⌘+P`) — fuzzy quick-open notes, jump to headings, and
-  run actions (new note, toggle theme/graph, export…). Becomes the app's spine.
-- **Search upgrades** — ranked/fuzzy results, scoped filters (`tag:`, `in:title`,
-  `has:banner`), and a recent-notes list. Consider a lightweight index.
-- **Note organization** — pin/favorite, sort options (updated/created/title/manual),
-  and either nested notes (parent/child) or folders. Pick one model and commit.
-- **Templates** — "New from template" (daily note, meeting, project) seeded from
-  reusable markdown; ties in with the date block.
+status: 🟣
+goal: Replace the Markdown string as the record with blocks and typed properties, keeping Markdown as a lossless projection.
 
-**Done when:** you can find any note in <2 keystrokes-worth of typing, pin/sort the
-sidebar, and start a structured note from a template.
+### Decision
 
-**Depends on:** nothing hard, but virtualized note list (Foundations track) helps if
-the vault is large.
+- [🟣] **Order of Phase 2 and Phase 3** — Dave decides: finish the record model next, or continue Collections on schema v6 (Q-014).
 
----
+### Record model
 
-## Round 3 — Editor depth ✅ *(mostly shipped)*
+- [🌐] **Per-note storage keys** — Each note saves under its own versioned key in one transaction, shipped early with the durable-write repair. <!-- evidence: 1f98bf2 docs/implementation/durable_writes.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.3.0 -->
+- [🔵] **Block records** — Give every block type a persistent ID.
+- [🔵] **Typed property records** — Add real types, including date range, person and files.
+- [🔵] **Single edge index** — Read parents, links and relations from one index with a visible rebuild action.
+- [🔵] **NFM projection** — Prove records and Markdown convert both ways without loss.
+- [🔵] **Typed settings record** — Replace the flat config bag to prepare for spaces.
+- [🔵] **Migration from v6 to v7** — Run once, behind a backup prompt and revision protection.
 
-*Theme: richer blocks, closing the gap with Notion/Obsidian for real documents.*
+### Exit gate
 
-**Shipped:** block **images** (drop / paste / upload, downscaled, src-allowlisted,
-serialized as `![alt](…)`); **callouts** (`> [!note]`-style boxes rendered from a
-blockquote, so they stay plain markdown); and **block multi-select** (shift-click
-range → delete / copy / cut as markdown). A **first-class editable table** grid
-(edit cells in place, `Tab`/`Enter` navigation, ＋/－ Row & Col, header + per-column
-alignment; parses to / serializes from a GFM table) and **collapsible toggles**
-(`/toggle` → a `<details>` block, sanitized-allowlisted so it renders as a native
-disclosure) landed in the follow-up depth round. **Still deferred:** the inline-WYSIWYG
-stretch (would drive the ProseMirror/Milkdown fork below).
+- [🔵] The golden corpus stays 100% byte-identical on the new record model.
+- [🔵] Saving one note in a 5,000-note vault takes under 20 ms on schema v7; local storage-layer runs on v6 measured 1 ms p95.
+- [🔵] Backup and export both round-trip with zero differences.
 
-- **Inline & block images** — drop/paste an image into the body (reuses `image.js`
-  downscaling); serialize as `![alt](data-or-url)`.
-- **Callout / toggle (collapsible) blocks** — high-value Notion staples; serialize to
-  a stable markdown convention (e.g. `> [!note]` callouts, `<details>` toggles).
-- **First-class tables** — an editable table block instead of the current raw-block
-  passthrough (add/remove rows & columns, tab navigation).
-- **Block multi-select & clipboard** — shift-select ranges, copy/cut/paste blocks,
-  duplicate; improves on today's single-block model.
-- **Stretch: inline WYSIWYG marks** — bold-as-you-type etc. This is the one feature
-  that may justify adopting a ProseMirror/Milkdown core (see Strategic forks). Only
-  take it on if users ask; the hybrid raw/rendered model is deliberate.
+## Release 2.3: Collections and views
 
-**Done when:** images, callouts/toggles, and editable tables round-trip losslessly and
-feel native in the block flow.
+status: 🟣
+goal: Give Notion-class databases a home on plain files.
 
-**Depends on:** Round 1 IndexedDB (inline images make the storage ceiling urgent).
+### Decision
 
----
+- [🟣] **Precache budget** — Dave decides whether to raise the 290 KiB cap; 121 bytes are left and Q-008 to Q-011 are held on it.
 
-## Round 4 — Reach & polish ✅ *(shipped)*
+### Collections
 
-*Theme: meet users where they are — installable, mobile, accessible, configurable.*
+- [🌐] **Collections with saved views** — Notes form a collection whose views are themselves notes. <!-- evidence: d1b1d7a https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.4.0 -->
+- [🌐] **Notion CSV import** — A Notion database export becomes a collection in the browser. <!-- evidence: d1b1d7a https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.4.0 -->
+- [🌐] **Table depth** — Columns resize and reorder, cells edit inline, and rows past 200 are virtualized. <!-- evidence: d5075f8 78411cf https://github.com/DaveHomeAssist/noteforge/actions/runs/51011447259 -->
+- [🌐] **Board drag** — Cards move between lanes by drag or keyboard. <!-- evidence: feb6c54 95578df https://github.com/DaveHomeAssist/noteforge/actions/runs/51022081897 -->
+- [🌐] **Six view types** — List, Gallery, Calendar and Timeline join Table and Board. <!-- evidence: 3adc829 https://github.com/DaveHomeAssist/noteforge/actions/runs/51030146013 -->
+- [🔴] **Groups, hidden properties and templates** — Blocked by the precache budget decision (Q-008).
+- [🔴] **Relations, rollups and formulas** — Blocked by the precache budget decision (Q-009).
+- [🔴] **Structure Health panel** — Blocked by the precache budget decision (Q-010).
+- [🔴] **Chart block and manual sibling order** — Blocked by the precache budget decision (Q-011).
 
-**Shipped:** an installable **PWA** (web manifest + a runtime-caching **service
-worker** for offline launch, registered in production only); a **Settings** panel
-(theme light/dark/**system**, editor font size & width, autosave delay, default
-new-note template); an **off-canvas mobile sidebar** with a toggle + backdrop; and an
-**accessibility pass** (visible focus rings, ARIA-labelled icon controls, a
-keyboard-navigable graph, focus-trapped/inert modals, `prefers-reduced-motion`).
-*Note:* the icon ships as SVG (add rasterized PNGs if a store/older target needs them);
-"theme scheduling" landed as **System** (follows the OS) rather than a night timer.
+### Not yet queued
 
-- **PWA** — web app manifest + service worker for offline install and launch. Natural
-  fit for a local-first app.
-- **Mobile** — a sidebar toggle (the overlay exists but has no open button on small
-  screens), touch-friendly drag/reposition, and responsive editor width.
-- **Accessibility pass** — ARIA roles for the block canvas/menus, keyboard-only menu
-  and graph navigation, focus management across re-renders, visible focus rings.
-- **Settings panel** — editor font size & width, autosave interval, theme scheduling
-  (auto dark at night), default new-note template. (`config` already persists; give
-  it a UI.)
+- [🔵] **Richer filters** — Add OR groups, comparisons and relative dates.
+- [🔵] **Obsidian Bases adapter** — Import and export table views as .base files.
+- [🔵] **Changelog and release for the December 22 views** — The Unreleased section is empty although Q-005 to Q-007 are live.
 
-**Done when:** the app installs offline, is usable one-handed on a phone, passes a
-keyboard-only + screen-reader smoke test, and exposes real preferences.
+### Exit gate
 
----
+- [🌐] Switching between six views on 500 pages takes under 100 ms; the recorded range is 30 to 89 ms. <!-- evidence: 3adc829 docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md -->
+- [🔴] Relations and rollups update incrementally with zero manual refreshes; blocked with Q-009.
+- [🔵] Saved views survive backup, export and reload with zero loss.
+- [🔵] An equipment record round trip keeps every ID, relation and unknown value.
 
-## Round 5 — Sync & sharing (the big bet)
+## Release 2.4: Editor core
 
-*Theme: multi-device and collaboration. Largest scope; only if the trajectory calls
-for it (see Strategic forks). Keep local-first intact.*
+status: 🟣
+goal: Add inline formatting and nested blocks on the Phase 2 record model.
 
-- **File System Access API** — ✅ *first slice shipped:* **Save all notes to a folder**
-  (command palette, Chromium) writes every live note as an Obsidian-compatible `.md`
-  file (title-named, spaces preserved so `[[wikilinks]]` resolve, collisions de-duped).
-  Still open: reading a folder back in and **two-way sync** to the on-disk copy (the
-  bigger lift, and the stepping stone to any real sync).
-- **Cloud sync / git** — optional: push/pull to a git remote or a sync service; define
-  a conflict strategy (last-write-wins → CRDT if real-time is ever needed).
-- **Publish / share** — ✅ *shipped:* a note exports to a **self-contained, read-only
-  HTML page** (rendered + inline-styled, wikilinks flattened, no external assets) or to
-  raw Markdown, and the **graph exports as a standalone SVG** (inlined styles) from its
-  toolbar. Still open: true shareable *links* (needs hosting/sync below).
+### Decision
 
-**Done when:** the same vault is editable on two devices without clobbering, and a
-note can be shared as a link/file.
+- [✅] **TipTap round-trip spike** — The report recommends against TipTap under the current budgets. <!-- evidence: bc8d0be docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md -->
+- [🟣] **Editor core choice** — Dave decides: evolve the current block editor, as the spike recommends, or keep the plan's TipTap choice.
 
----
+### Editing
 
-## Cross-cutting tracks (run continuously, not a "round")
+- [🔵] **Inline marks** — Add bold, italic, code, highlight, link and underline in place.
+- [🔵] **Nested blocks** — Let lists, quotes, callouts and toggles hold children.
+- [🔵] **New blocks** — Add columns, math, bookmark cards and synced blocks.
+- [🔵] **Format toolbar and multi-block drag** — Cover turn into, duplicate, move to page and copy link.
+- [🔵] **Block comments** — Attach single-user notes to block IDs.
 
-- **Performance** — ✅ *shipped:* the note list **virtualizes** (windows fixed-height
-  rows past ~80 notes); the graph **caps** a large vault to its most-connected nodes
-  with a scaled iteration count (always keeping the open note) and **caches its force
-  layout** — re-opening the graph or switching the active note reuses positions instead
-  of recomputing the O(n²) layout. Still open: incremental relayout on partial graph
-  changes (profile before optimizing).
-- **Testing & tooling** — grow the feature suite alongside features; consider Vitest +
-  jsdom for component logic; keep the adversarial-review step in the loop.
-- **Docs** — keep `README.md` current; add short "how it works" notes for the block
-  model and the storage/sync boundary.
+### Exit gate
 
-## Strategic forks (decide before Rounds 3 & 5)
+- [🔵] The golden corpus stays 100% byte-identical after load, save and reload.
+- [🔵] Typing p95 stays under 50 ms on the 5,000-note corpus.
+- [🔵] The editor route stays at or under 120 KB gzip.
 
-1. **Personal tool vs. shareable product.** Personal → prioritize Rounds 2–3 depth.
-   Product → pull PWA/mobile/a11y (Round 4) and sharing (Round 5) forward.
-2. **Stay local-only vs. add sync.** Sync is the difference between "great single-device
-   app" and "daily driver everywhere." It's the heaviest lift — commit deliberately.
-3. **Vanilla vs. an editor framework.** The block editor is intentionally hand-rolled.
-   If inline WYSIWYG or collaborative editing becomes a must, that's the moment to
-   evaluate ProseMirror/Milkdown — accepting a custom markdown serializer and a custom
-   `[[wikilink]]` node as the cost.
+## Release 2.5: Work management
 
-## Suggested near-term sequence
+status: 🔵
+goal: Plan and track a project entirely inside NoteForge.
 
-~~`Rounds 1–4 + depth round`~~ ✅ → ~~`Phase 0 contracts`~~ ✅ →
-~~`Phase 1 recovery`~~ ✅ → ~~`Phase 2 link integrity and navigation`~~ ✅
-→ ~~`Phase 3 retrieval/lifecycle`~~ ✅ → ~~`Phase 4 daily workflow`~~ ✅
-→ ~~`Phase 5 properties/references`~~ ✅ → ~~`Phase 6 workspace/reconciliation`~~ ✅
-→ ~~`Phase 7 hardening`~~ ✅ → **`Phase 8 canonical release`**.
+### Tasks and projects
+
+- [🔵] **Task pages** — Unify page tasks and inline checkboxes through one task index.
+- [🔵] **Recurring tasks and reminders** — Create the next occurrence when a task is completed.
+- [🔵] **Sprints, milestones and dependencies** — Build them as collections with a timeline.
+- [🔵] **Dashboards and My work** — Compose pages from counts, progress and charts.
+- [🔵] **View as of a date** — Use revisions to show past states and weekly changes.
+
+### Exit gate
+
+- [🔵] One project is planned and tracked with zero tasks kept outside NoteForge.
+- [🔵] Today, Overdue and Upcoming match the task index with zero mismatches.
+
+## Release 2.6: Spaces and knowledge management
+
+status: 🔵
+goal: Organize separate spaces and give pages a lifecycle.
+
+### Spaces
+
+- [🔵] **Multiple spaces** — Keep separate trees, views and settings behind a rail switcher.
+- [🔵] **Page status** — Track draft, in review, verified and stale with a review date.
+- [🔵] **Templates and vault kits** — Turn any page into a template and install kits such as PARA.
+- [🔵] **Visual diff** — Compare revisions side by side in history.
+- [🔵] **Publish a space** — Export a static site for read-only sharing.
+
+### Exit gate
+
+- [🔵] 2 spaces coexist with separate trees, views and settings.
+- [🔵] A published export opens offline with zero broken links.
+
+## Release 2.7: Search, AI and automation
+
+status: 🔵
+goal: Find and act on anything, with AI optional and on your own key.
+
+### Search and actions
+
+- [🔵] **Full-text index** — Add ranked, typo-tolerant search in a worker.
+- [🔵] **Ask this space** — Answer from notes using Claude with your own key, or Ollama.
+- [🔵] **Editor AI actions** — Summarize, rewrite, extract tasks and fill properties.
+- [🔵] **Automations and forms** — Run logged, reversible actions on triggers.
+- [🔵] **Command line tool** — Work over the exported folder.
+
+### Exit gate
+
+- [🔵] Search p95 stays under 100 ms on 5,000 pages.
+- [🔵] Every AI feature works offline with Ollama.
+
+## Release 2.8: Sync and collaboration
+
+status: 🟤
+goal: Use the same space on two devices, then with a second person, without giving up local-first.
+
+### Optional bet
+
+- [🟤] **Folder sync** — Deferred by plan until Phases 2, 4 and 6 are done.
+- [🟤] **Self-hosted relay** — Deferred by plan; it is the first item with a running cost.
+- [🟤] **Presence, shared comments and permissions** — Deferred by plan until the relay exists.
+
+### Exit gate
+
+- [🟤] Two browsers edit one page at the same time with zero lost characters.
+- [🟤] A backup restores with zero servers involved.
+
+## Release 2.9: Platform and ecosystem
+
+status: 🔵
+goal: Meet people where they already keep notes and let others extend the app.
+
+### Platform
+
+- [🔵] **Desktop app** — Use a real folder of Markdown files as the store.
+- [🔵] **Mobile polish** — Improve the share sheet, install prompt and safe areas.
+- [🔵] **Importers** — Bring in full Notion, Obsidian, Confluence and ClickUp exports.
+- [🔵] **Exporters** — Produce PDF and Obsidian folders.
+- [🔵] **Plugin API and theme packs** — Document it and ship 2 reference plugins.
+
+### Exit gate
+
+- [🔵] A full Notion export imports with every page, database and property intact.
+- [🔵] The desktop build ships from CI with zero manual steps.
+
+## Pillars
+
+1. **Local-first** — No required backend, account or telemetry.
+2. **Markdown is the portable authority** — New structure ships with a spec section and a round-trip corpus first.
+3. **One object model** — Tasks and databases never get their own storage format.
+4. **Design system first** — No surface ships without tokens, icons, focus states and both themes.
+5. **Earned dependencies** — Add a library only where a mature core beats hand-rolled code.
+6. **Tested and budgeted** — Size and speed limits are raised on purpose, by name.
+7. **Releasable slices** — Every phase ships with migration, recovery and live proof.
+8. **House rules are acceptance criteria** — WEB-1, WEB-2 and WEB-3 must pass.
