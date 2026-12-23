@@ -621,6 +621,7 @@ class App {
   /** Persistent recovery access when a write fails or needs conflict review. */
   #showStorageError() {
     if (this._storageErrorBar && document.body.contains(this._storageErrorBar)) return;
+    this.recordUpgrade?.close(); // unsaved work comes before a format update
     const bar = document.createElement('div');
     bar.className = 'storage-error';
     bar.setAttribute('role', 'alert');
