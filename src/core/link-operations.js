@@ -5,8 +5,17 @@ import { stalePlan } from './stale-plan.js';
 
 import { normalizeAliases } from './note.js';
 import { normalizeTitle } from '../utils/helpers.js';
-import { rewriteWikilinkTargets } from '../utils/wikilinks.js';
+import { splitFrontmatterSource } from '../utils/frontmatter-boundary.js';
+import { rewriteQuotedWikilinks, rewriteWikilinkTargets } from '../utils/wikilinks.js';
 import { buildMentionReplacement } from '../utils/link-analysis.js';
+
+/** Relations sit in the frontmatter, which the body rewriter leaves alone. */
+function rewriteRelations(content, isTarget, title) {
+  const split = splitFrontmatterSource(content);
+  if (!split.hasFrontmatter) return { content, count: 0 };
+  const head = rewriteQuotedWikilinks(content.slice(0, split.bodyStart), isTarget, title);
+  return { content: head.content + content.slice(split.bodyStart), count: head.count };
+}
 
 export class LinkOperations {
   constructor(db) {
@@ -79,21 +88,20 @@ export class LinkOperations {
     const changedAt = new Date().toISOString();
     let linkCount = 0;
     for (const source of this.db.getAllNotes()) {
-      const rewritten = rewriteWikilinkTargets(
-        source.content,
-        (token) =>
-          !repairsDuplicateTitle &&
-          normalizeTitle(token.target) === oldKey &&
-          this.db.resolveTitleResult(token.target).note?.id === noteId,
-        identity.title,
-      );
-      if (!rewritten.edits.length) continue;
+      const isTarget = (token) =>
+        !repairsDuplicateTitle &&
+        normalizeTitle(token.target) === oldKey &&
+        this.db.resolveTitleResult(token.target).note?.id === noteId;
+      const rewritten = rewriteWikilinkTargets(source.content, isTarget, identity.title);
+      const relations = rewriteRelations(rewritten.content, isTarget, identity.title);
+      const count = rewritten.edits.length + relations.count;
+      if (!count) continue;
       const json = source.toJSON();
-      json.content = rewritten.content;
+      json.content = relations.content;
       json.updatedAt = changedAt;
       replacements.set(source.id, json);
-      affected.set(source.id, { id: source.id, title: source.title, linkCount: rewritten.edits.length });
-      linkCount += rewritten.edits.length;
+      affected.set(source.id, { id: source.id, title: source.title, linkCount: count });
+      linkCount += count;
     }
     const renamed = replacements.get(noteId) || note.toJSON();
     renamed.title = identity.title;

@@ -21,7 +21,7 @@ export class FrontmatterError extends Error {
 }
 
 let yamlModule;
-const loadYaml = () => (yamlModule ||= import('./yaml.js'));
+export const loadYaml = () => (yamlModule ||= import('./yaml.js'));
 
 function diagnostic(error, lineCounter = null) {
   const position = Number.isFinite(error?.pos?.[0]) && lineCounter ? lineCounter.linePos(error.pos[0]) : null;
@@ -36,6 +36,16 @@ function diagnostic(error, lineCounter = null) {
 /** Parse a recognized leading document without interpreting custom tags. */
 export async function parseFrontmatter(markdown) {
   const split = splitFrontmatterSource(markdown);
+  return parseSplit(split, split.hasFrontmatter ? await loadYaml() : null);
+}
+
+/** Load the YAML parser once and return a synchronous parseFrontmatter(). */
+export async function frontmatterReader() {
+  const yaml = await loadYaml();
+  return (markdown) => parseSplit(splitFrontmatterSource(markdown), yaml);
+}
+
+function parseSplit(split, yaml) {
   if (!split.hasFrontmatter) {
     return Object.freeze({ status: 'none', split, properties: new Map(), document: null, diagnostics: [] });
   }
@@ -56,7 +66,7 @@ export async function parseFrontmatter(markdown) {
     });
   }
 
-  const { LineCounter, isMap, parseDocument } = await loadYaml();
+  const { LineCounter, isMap, parseDocument } = yaml;
   const lineCounter = new LineCounter();
   let document;
   try {
@@ -219,9 +229,10 @@ export async function setFrontmatterProperty(markdown, key, value, { type = null
   return composeSource(base, document.toString({ lineWidth: 0, directives: false }));
 }
 
-export async function removeFrontmatterProperty(markdown, key) {
+/** `repair` lets Structure Health take a duplicated identity off the later note; nothing else may. */
+export async function removeFrontmatterProperty(markdown, key, { repair = false } = {}) {
   const property = String(key ?? '').trim();
-  if (property === 'noteforge_id')
+  if (property === 'noteforge_id' && !repair)
     throw new FrontmatterError('immutable_property', 'noteforge_id is immutable in the property editor.');
   const parsed = await parseFrontmatter(markdown);
   if (parsed.status !== 'valid') {
@@ -231,6 +242,20 @@ export async function removeFrontmatterProperty(markdown, key) {
     });
   }
   parsed.document.delete(property);
+  return composeSource(parsed, parsed.document.toString({ lineWidth: 0, directives: false }));
+}
+
+/** Rename one property where it stands, keeping its value, position and comments. */
+export async function renameFrontmatterProperty(markdown, from, to) {
+  const property = String(to ?? '').trim();
+  if (!KEY_RE.test(property))
+    throw new FrontmatterError('invalid_key', 'Property names must be 1–128 characters on one line.');
+  const parsed = await parseFrontmatter(markdown);
+  if (parsed.status !== 'valid' || !parsed.properties.has(from)) return String(markdown ?? '');
+  if (parsed.properties.has(property))
+    throw new FrontmatterError('duplicate_key', `A property named ${property} already exists.`);
+  const pair = parsed.document.contents.items.find((item) => String(item.key.value) === from);
+  pair.key.value = property;
   return composeSource(parsed, parsed.document.toString({ lineWidth: 0, directives: false }));
 }
 

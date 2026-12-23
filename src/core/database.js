@@ -1158,11 +1158,15 @@ export class Database {
   #resolveFromIndexes(title) {
     const key = normalizeTitle(title);
     if (!key) return { status: 'missing', key, note: null, via: null, candidates: [] };
-    const canonical = [...new Map((this._titleIndex.get(key) || []).map((note) => [note.id, note])).values()];
+    // A save can replace the note object without changing its name, so read the current one.
+    const current = (notes = []) => [
+      ...new Map(notes.map((note) => [note.id, this.notes.get(note.id) ?? note])).values(),
+    ];
+    const canonical = current(this._titleIndex.get(key));
     if (canonical.length === 1)
       return { status: 'resolved', key, note: canonical[0], via: 'title', candidates: canonical };
     if (canonical.length > 1) return { status: 'ambiguous', key, note: null, via: 'title', candidates: canonical };
-    const aliases = [...new Map((this._aliasIndex.get(key) || []).map((note) => [note.id, note])).values()];
+    const aliases = current(this._aliasIndex.get(key));
     if (aliases.length === 1) return { status: 'resolved', key, note: aliases[0], via: 'alias', candidates: aliases };
     if (aliases.length > 1) return { status: 'ambiguous', key, note: null, via: 'alias', candidates: aliases };
     return { status: 'missing', key, note: null, via: null, candidates: [] };

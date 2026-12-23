@@ -4,11 +4,9 @@
 // derived, never saved, and can be rebuilt from the notes at any time.
 
 import { splitFrontmatterSource } from '../utils/frontmatter-boundary.js';
-import { parseWikilinks } from '../utils/wikilinks.js';
+import { parseWikilinks, quotedWikilinks } from '../utils/wikilinks.js';
 
 /** @typedef {{type:'parent'|'link'|'embed'|'relation', source:string, target:string, property?:string, via?:string, token?:any}} Edge */
-
-const RELATION_RE = /(["'])(\[\[[^\]\n]+\]\])\1/g;
 
 /** Quoted wikilinks in the frontmatter, each with the top-level property it sits under. */
 function* relationTokens(content) {
@@ -17,8 +15,7 @@ function* relationTokens(content) {
   let property = '';
   for (const line of split.source.slice(0, split.bodyStart).split('\n')) {
     property = /^([^\s#:-][^:]*):(?:\s|$)/.exec(line)?.[1].trim() ?? property;
-    for (const match of line.matchAll(RELATION_RE))
-      for (const token of parseWikilinks(match[2])) yield { property, token };
+    for (const token of quotedWikilinks(line)) yield { property, token };
   }
 }
 

@@ -205,3 +205,31 @@ export function rewriteWikilinkTargets(content, shouldRewrite, newTitle) {
   }
   return { content: result, edits };
 }
+
+const RELATION_RE = /(["'])(\[\[[^\]\n]+\]\])\1/g;
+
+function unquote(quote, link) {
+  if (quote === "'") return link.replaceAll("''", "'");
+  if (!link.includes('\\')) return link;
+  try {
+    return JSON.parse('"' + link + '"');
+  } catch {
+    return link;
+  }
+}
+
+/** Link tokens in one piece of frontmatter. A relation there is a quoted wikilink. */
+export const quotedWikilinks = (yaml) =>
+  [...yaml.matchAll(RELATION_RE)].flatMap(([, quote, link]) => parseWikilinks(unquote(quote, link)));
+
+/** Point quoted wikilinks in a piece of frontmatter at another title, keeping their quotes valid. */
+export function rewriteQuotedWikilinks(yaml, shouldRewrite, newTitle) {
+  let count = 0;
+  const content = yaml.replace(RELATION_RE, (all, quote, link) => {
+    const next = rewriteWikilinkTargets(unquote(quote, link), shouldRewrite, newTitle);
+    count += next.edits.length;
+    if (!next.edits.length) return all;
+    return quote === '"' ? JSON.stringify(next.content) : "'" + next.content.replaceAll("'", "''") + "'";
+  });
+  return { content, count };
+}
