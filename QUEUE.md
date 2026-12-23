@@ -83,40 +83,49 @@
   - `notes:` Source: Phase 3 "Views" and exit criteria. Done: `3adc829` on `main`; `shell` 73.3 / 98.0 KiB gzip (75,037 / 100,352 B), `precache` 289.9 / 290.0 KiB gzip (296,839 / 296,960 B, 121 B headroom); 596 unit tests + 38 Playwright feature E2E tests green (500-row view switching 30–89 ms across all 6 views); Deploy NoteForge green incl. deploy & release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51030146013
 
 - [ ] **Q-008** — Groups, hidden properties and per-view templates; views remain NFM notes
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-23T10:24:22Z`
+  - `lease_until:` `2026-12-23T12:24:22Z`
   - `branch_or_pr:` `none`
   - `done_when:` Grouping, hidden properties and per-view templates work in every view type, and saved views survive backup, export and reload.
   - `notes:` Source: Phase 3. Depends on Q-007. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
 - [ ] **Q-009** — Relations and rollups across collections; formulas in a sandboxed expression language
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-23T10:24:22Z`
+  - `lease_until:` `2026-12-23T12:24:22Z`
   - `branch_or_pr:` `none`
   - `done_when:` Relation, rollup and formula columns compute live values (no `eval`), and relations and rollups update incrementally when a linked row changes.
   - `notes:` Source: Phase 3. Sprint 1 stores these column types but shows imported rollup/formula values read-only. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
 - [ ] **Q-010** — Structure Health panel
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-23T10:24:22Z`
+  - `lease_until:` `2026-12-23T12:24:22Z`
   - `branch_or_pr:` `none`
   - `done_when:` Panel lists untyped notes, type mismatches, dangling links, duplicate IDs and orphaned children, each with a one-click fix that is undoable/revision-protected, with tests.
   - `notes:` Source: Phase 3. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
 - [ ] **Q-011** — Chart block bound to a view; manual sibling order in the tree
-  - `status:` `open`
-  - `claimed_by:` `none`
-  - `claimed_at:` `none`
-  - `lease_until:` `none`
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-23T10:24:22Z`
+  - `lease_until:` `2026-12-23T12:24:22Z`
   - `branch_or_pr:` `none`
   - `done_when:` A chart block renders count/sum/group-by from a view as inline SVG, and tree siblings can be reordered with an insert-between drop line; both round-trip through NFM.
   - `notes:` Source: Phase 3. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
+
+- [ ] **Q-016** — Visible way into Collections, richer filters, Obsidian Bases adapter
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-23T10:24:22Z`
+  - `lease_until:` `2026-12-23T12:24:22Z`
+  - `branch_or_pr:` `none`
+  - `done_when:` A New collection button, menu entry and slash command exist; filters support any-of groups, comparisons and relative dates; table views import from and export to `.base` files; tests cover each.
+  - `notes:` Source: ROADMAP.md Release 2.3 "Not yet queued" and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 7. Dave, 2026-12-23 5:19 AM ET: "Finish Collections".
 
 - [x] **Q-012** — Notion-workflow parity checklist for Phase 2/3
   - `status:` `done`
