@@ -69,7 +69,7 @@ over. CI runs it after every build on Node 22 and 24.
 | 2026-10-04 | Final Phase 1 candidate f64812d with option C; limits rebaselined to the approved caps | 92,770 B | 20.3 KiB | 42.2 KiB | 258,731 B |
 | 2026-10-18 | Feature recovery: essential CSS and invocation boundary in shell; feature JS and History presentation stay lazy; caps unchanged | 98,873 B | 19,974 B | 42,222 B | 262,719 B |
 | 2026-12-23 | Before the record model (`dfc5e91`) | 73.3 KiB | 19.0 KiB | 41.0 KiB | 296,839 B |
-| 2026-12-23 | Record model (schema v7), build target es2022, shared chunks grouped, unused SVG share image moved out of `public/`; caps unchanged | 74.7 KiB | 18.4 KiB | 37.3 KiB | 295,400 B |
+| 2026-12-23 | Record model (schema v7), build target es2022, shared chunks grouped; caps unchanged. The SVG share image stays in `public/` because the systembydave.com sync requires it (392 B) | 74.7 KiB | 18.4 KiB | 37.3 KiB | 295,911 B |
 
 The session-state change adds no dependencies and does not raise any limit.
 Its build remains blocked by the existing shell/precache budgets. It separates
