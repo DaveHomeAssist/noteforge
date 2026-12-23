@@ -1,6 +1,6 @@
 {
   "name": "noteforge",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "NoteForge: Private, offline Markdown notes with linked pages. No account, and your notes stay in your browser.",
   "type": "module",
   "engines": {

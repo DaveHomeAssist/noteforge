@@ -52,7 +52,8 @@ over. CI runs it after every build on Node 22 and 24.
 | storageRecovery | read-only recovery reader before activation | 2,183 B | 3,072 B |
 | vaultRefresh | clean-window reconciliation and resume watcher | 2,254 B | 3,072 B |
 | records | record codec and the format update offer (added 2026-12-23) | 4,977 B | 6,144 B |
-| precache | everything offline | 220,873 B | 296,960 B (290 KiB, raised 2026-12-20) |
+| collections | live engine, every view, Structure Health, charts, .base files (added 2026-12-23) | 52,483 B | 58,368 B |
+| precache | everything offline | 220,873 B | 319,488 B (312 KiB, raised 2026-12-23) |
 
 ### Measurements
 
@@ -70,6 +71,7 @@ over. CI runs it after every build on Node 22 and 24.
 | 2026-10-18 | Feature recovery: essential CSS and invocation boundary in shell; feature JS and History presentation stay lazy; caps unchanged | 98,873 B | 19,974 B | 42,222 B | 262,719 B |
 | 2026-12-23 | Before the record model (`dfc5e91`) | 73.3 KiB | 19.0 KiB | 41.0 KiB | 296,839 B |
 | 2026-12-23 | Record model (schema v7), build target es2022, shared chunks grouped; caps unchanged. The SVG share image stays in `public/` because the systembydave.com sync requires it (392 B) | 74.7 KiB | 18.4 KiB | 37.3 KiB | 295,911 B |
+| 2026-12-23 | Collections complete (1.6.0): dialogs and startup services grouped by route, which saves about 9 KiB | 77.4 KiB | 16.5 KiB | 37.3 KiB | 318,804 B |
 
 The session-state change adds no dependencies and does not raise any limit.
 Its build remains blocked by the existing shell/precache budgets. It separates
@@ -134,6 +136,8 @@ paint belongs in a lazy route, with its CSS loaded alongside it.
 | 2026-10-04 | precache | 243,712 B | 281,600 B | Same Phase 1 work; lazy splitting cannot reduce the complete offline cache. Final candidate (f64812d) measures 258,731 B; measured + 10% gives 278 KiB, so Dave's 275 KiB cap applies (8.8% headroom) | Dave, 2026-10-04 (NF-DUR-BUDGET-01 = A) |
 | 2026-12-06 | shell | 99,328 B | 100,352 B | Security update: DOMPurify 3.4.17 to 3.5.0 (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j) adds about 0.5 KiB to the shell, and `main` had 0.1 KiB of headroom. Measured 99,758 B with the update; 98 KiB leaves 594 B. marked and Vite updates are held so this raise covers the security fix only | Dave, 2026-12-06 ("Security only, 98 KiB") |
 | 2026-12-20 | precache | 281,600 B | 296,960 B | Collections Sprint 1: lazy Collections with saved Table and Board views, plus the local Notion CSV/Markdown importer. All new code is behind dynamic import(), so the shell stays at 97.6 KiB. Tried first: merging the new lazy modules and CSS into one chunk, inlining the CSS, rewriting the UI, and extra minification; the full feature still measured 286,189 B against 281,600 B. Shell unchanged at 100,352 B | Dave, 2026-12-20 (Option 2, relayed by Sgt Pepper: raise precache to 290 KiB, shell stays under 98 KiB) |
+| 2026-12-23 | collections (new) | none | 58,368 B | New lazy route for Collections; measured 52,483 B + 10% | Dave, 2026-12-23 ("Finish Collections") |
+| 2026-12-23 | precache | 296,960 B | 319,488 B | Collections complete: relations, rollups, formulas, grouping, templates, Structure Health, charts, manual order and .base files (Q-008 to Q-011, Q-016). All of it is lazy, and the shell stays at 77.4 KiB. Tried first: one file per group of dialogs instead of one per dialog, which cut 320.1 KiB to 311.3 KiB. About 10 KiB of the count (share images, robots.txt, sitemap.xml) is not stored offline | Dave, 2026-12-23 ("Raise it to 312") |
 
 ## Build budget history (policy v1, raw initial-shell ceiling, until 2026-09-26)
 
