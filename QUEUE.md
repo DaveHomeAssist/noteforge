@@ -86,8 +86,8 @@
   - `status:` `claimed`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
-  - `lease_until:` `2026-12-23T12:24:22Z`
-  - `branch_or_pr:` `none`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check` at `b18f9f5`
   - `done_when:` Grouping, hidden properties and per-view templates work in every view type, and saved views survive backup, export and reload.
   - `notes:` Source: Phase 3. Depends on Q-007. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
@@ -95,8 +95,8 @@
   - `status:` `claimed`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
-  - `lease_until:` `2026-12-23T12:24:22Z`
-  - `branch_or_pr:` `none`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check` at `b18f9f5`
   - `done_when:` Relation, rollup and formula columns compute live values (no `eval`), and relations and rollups update incrementally when a linked row changes.
   - `notes:` Source: Phase 3. Sprint 1 stores these column types but shows imported rollup/formula values read-only. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
@@ -104,8 +104,8 @@
   - `status:` `claimed`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
-  - `lease_until:` `2026-12-23T12:24:22Z`
-  - `branch_or_pr:` `none`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check` at `b18f9f5`
   - `done_when:` Panel lists untyped notes, type mismatches, dangling links, duplicate IDs and orphaned children, each with a one-click fix that is undoable/revision-protected, with tests.
   - `notes:` Source: Phase 3. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
@@ -113,8 +113,8 @@
   - `status:` `claimed`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
-  - `lease_until:` `2026-12-23T12:24:22Z`
-  - `branch_or_pr:` `none`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check` at `b18f9f5`
   - `done_when:` A chart block renders count/sum/group-by from a view as inline SVG, and tree siblings can be reordered with an insert-between drop line; both round-trip through NFM.
   - `notes:` Source: Phase 3. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
 
@@ -122,8 +122,8 @@
   - `status:` `claimed`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
-  - `lease_until:` `2026-12-23T12:24:22Z`
-  - `branch_or_pr:` `none`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check` at `b18f9f5`
   - `done_when:` A New collection button, menu entry and slash command exist; filters support any-of groups, comparisons and relative dates; table views import from and export to `.base` files; tests cover each.
   - `notes:` Source: ROADMAP.md Release 2.3 "Not yet queued" and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 7. Dave, 2026-12-23 5:19 AM ET: "Finish Collections".
 
