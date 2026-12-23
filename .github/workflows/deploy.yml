@@ -64,26 +64,6 @@ jobs:
           path: test-results/junit.xml
           if-no-files-found: warn
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      # Playwright Test: the in-page feature suite, the eight end-to-end smokes
-      # (dev server and the production build offline), and the axe ratchet
-      # (test/e2e/a11y-baseline.json). Retries once in CI; a retried pass is
-      # reported as flaky. Traces are kept for failures.
-      - name: End-to-end and accessibility (Playwright)
-        run: npx playwright test --project=features --project=a11y --project=durability-chromium --project=durability-firefox --project=durability-webkit
-
-      - name: Upload Playwright report and traces
-        # Retain retried failures and successful diagnostic attachments too.
-        # A later build/budget failure cannot trigger an earlier failure() step.
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-node${{ matrix.node }}
-          path: test-results/
-          retention-days: 7
-
       - name: Build
         run: npm run build
 
@@ -95,6 +75,53 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
+
+  # Playwright Test: the in-page feature suite, the eight end-to-end smokes
+  # (dev server and the production build offline), the axe ratchet
+  # (test/e2e/a11y-baseline.json) and the durability suite in every engine. One
+  # job per group, so the groups run side by side. Retries once in CI; a retried
+  # pass is reported as flaky. Traces are kept for failures.
+  browser:
+    name: browser (${{ matrix.group }}, node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+        group: [app, chromium, firefox, webkit]
+        include:
+          - { group: app, engine: chromium, projects: "--project=features --project=a11y" }
+          - { group: chromium, engine: chromium, projects: "--project=durability-chromium" }
+          - { group: firefox, engine: firefox, projects: "--project=durability-firefox" }
+          - { group: webkit, engine: webkit, projects: "--project=durability-webkit" }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Global setup warms the dev server in Chromium whichever engine is tested.
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium ${{ matrix.engine }}
+
+      - name: End-to-end and accessibility (Playwright)
+        run: npx playwright test ${{ matrix.projects }}
+
+      - name: Upload Playwright report and traces
+        # Retain retried failures and successful diagnostic attachments too.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ matrix.group }}-node${{ matrix.node }}
+          path: test-results/
+          retention-days: 7
 
   # Screenshot baselines (test/e2e/visual.spec.mjs) are compared inside the
   # Playwright image whose version matches the lockfile, so fonts and
@@ -152,13 +179,13 @@ jobs:
   # One job named exactly `verify`. System by Dave's noteforge-sync.yml releases
   # only when a job with this name concluded success, and branch protection can
   # require it; a matrix job cannot carry a fixed name, so this aggregates the
-  # legs and the visual job (it is skipped, hence not green, when any fails).
+  # legs, the browser jobs and the visual job (it is skipped, hence not green, when any fails).
   verify:
-    needs: [verify-matrix, visual]
+    needs: [verify-matrix, browser, visual]
     runs-on: ubuntu-latest
     steps:
       - name: All verify legs succeeded
-        run: echo "verify (node 22), verify (node 24), and visual are green for $GITHUB_SHA"
+        run: echo "verify, browser, and visual are green for $GITHUB_SHA"
 
   deploy:
     if: github.ref == 'refs/heads/main'

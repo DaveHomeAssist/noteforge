@@ -381,10 +381,11 @@ export async function newerFormats() {
   const stored = (await rawGet(['note:a']))['note:a'];
   const attempt = async () => {
     try {
-      await new Database({ storageBackend: storage }).init({ allowLegacyMigration: true });
-      return null;
+      const db = new Database({ storageBackend: storage });
+      await db.init({ allowLegacyMigration: true }).catch((error) => db.recoverStartup(error));
+      return { message: db.startupError, source: db.startupSource?.vault.records.length, readOnly: db.getPersistenceStatus().readOnly };
     } catch (error) {
-      return error.message;
+      return { message: error.message };
     }
   };
   await rawPut([['vault:meta', { ...meta, schemaVersion: 8 }]]);
@@ -398,11 +399,22 @@ export async function newerFormats() {
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
+async function timeRename(db, id) {
+  const target = db.getNote(id);
+  target.update({ title: `${target.title} renamed` });
+  const start = performance.now();
+  await db.saveNoteWithReceipt(target, { captureRevision: false }).completion;
+  return performance.now() - start;
+}
+
 /** Time single-note saves in a large vault, from submission to durable commit. */
 export async function largeVault(count) {
   const notes = generatedNotes(count, 11);
   await writeV6(notes, {});
   const db = await openVault();
+  const renameV6Ms = await timeRename(db, 'g1');
+  db.getNote('g1').update({ title: 'Generated 1' });
+  await db.saveNoteWithReceipt(db.getNote('g1'), { captureRevision: false }).completion;
   const before = JSON.stringify(model(db).notes);
   const started = performance.now();
   await db.upgradeVault();
@@ -418,9 +430,13 @@ export async function largeVault(count) {
     saves.push(performance.now() - start);
     if (receipt.status !== 'committed') throw new Error(`Save ${round} was ${receipt.status}.`);
   }
+  const renameMs = await timeRename(db, 'g2');
   const opened = performance.now();
   await openVault();
-  return { identical, upgradeMs, openMs: performance.now() - opened, saveMedianMs: median(saves.slice(5)), saveMaxMs: Math.max(...saves.slice(5)) };
+  return {
+    identical,
+    renameV6Ms,
+    renameMs, upgradeMs, openMs: performance.now() - opened, saveMedianMs: median(saves.slice(5)), saveMaxMs: Math.max(...saves.slice(5)) };
 }
 
 /** Backup center and local history, driven through the app's recovery service. */

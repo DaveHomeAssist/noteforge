@@ -166,8 +166,9 @@ test('Backup center and local history restore on records', async ({ browser }) =
 
 test('a newer format is refused without being touched', async ({ browser }) => {
   const result = await run(browser, 'newerFormats');
-  expect(result.vault).toContain('newer, unsupported format');
-  expect(result.record).toContain('unsupported record format');
+  expect(result.vault.message).toContain('newer, unsupported format');
+  expect(result.record.message).toContain('unsupported record format');
+  for (const opened of [result.vault, result.record]) expect(opened).toMatchObject({ source: 2, readOnly: true });
   expect(result.untouched).toBe(2);
 });
 

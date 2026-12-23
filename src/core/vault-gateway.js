@@ -19,7 +19,14 @@ export class VaultGateway {
   /** One consistent snapshot in the app's shape; `meta` still names the stored schema. */
   async read() {
     const snapshot = await this.storage().readCurrentVault();
-    return holdsRecords(snapshot?.meta) ? (await loadCodec()).openSnapshot(snapshot) : snapshot;
+    if (!holdsRecords(snapshot?.meta)) return snapshot;
+    try {
+      return (await loadCodec()).openSnapshot(snapshot);
+    } catch (error) {
+      // The recovery screen can still export exactly what is stored.
+      const recoverySource = { format: 'noteforge-recovery-source', version: 1, backend: 'indexeddb', vault: snapshot };
+      throw Object.assign(error instanceof Error ? error : new Error(String(error)), { recoverySource });
+    }
   }
 
   /** Stored notes and settings (a schema 7 backup) in the app's shape. */
