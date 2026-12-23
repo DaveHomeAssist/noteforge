@@ -3,6 +3,17 @@
 // top level). A note whose parent is missing from the given set (deleted /
 // trashed) is promoted to a root so it never disappears.
 
+export const ORDER_KEY = 'noteforge_order';
+
+/** A note's manual position, or null. Read from the raw YAML, so the list needs no parser. */
+export function manualOrder(note) {
+  const content = note.content || '';
+  if (!content.startsWith('---')) return null;
+  const end = content.indexOf('\n---', 3);
+  const m = /^noteforge_order:[ \t]*(-?\d+(?:\.\d+)?)[ \t]*\r?$/m.exec(end < 0 ? '' : content.slice(0, end + 1));
+  return m ? Number(m[1]) : null;
+}
+
 /**
  * Build a forest of `{ note, children: [...] }` from flat notes.
  * @param {object[]} notes  the live notes to arrange

@@ -1,15 +1,36 @@
-// Collections entry point. Loaded lazily (dynamic import) from the command
-// palette's command list and, after startup, from the deferred properties
-// controller, so none of the Collections, view or importer code is in the shell.
+// Collections entry point: the sidebar list, the button above a typed note, and the ways in
+// from the menu, the palette and the slash menu. The screens themselves load on first use.
 
-import { hasMarker, locateNote, listCollections, COLLECTION_KEY, VIEW_KEY } from '../utils/collections.js';
+import { CollectionEngine } from '../core/collection-engine.js';
+import { icon } from '../ui/icons.js';
+import {
+  COLLECTION_KEY,
+  TEMPLATE_KEY,
+  VIEW_KEY,
+  createCollection,
+  hasMarker,
+  listCollections,
+  locateNote,
+} from '../utils/collections.js';
+import { downloadText } from '../utils/download.js';
+import { placeNote } from '../utils/note-order.js';
 
-import * as cvModule from '../components/collection-view.js';
-let viewPromise = null;
-let importDialog = null;
 let installed = false;
 
 const app = () => window.app;
+const say = (message, options) => app().toast?.(message, options);
+const once = (load) => {
+  let promise = null;
+  return () => {
+    promise ||= load().catch((error) => {
+      promise = null;
+      throw error;
+    });
+    return promise;
+  };
+};
+const ui = once(() => import('../components/collections-ui.js'));
+const getEngine = once(() => CollectionEngine.for(app().db));
 
 function flushDrafts() {
   const a = app();
@@ -17,27 +38,48 @@ function flushDrafts() {
   for (const editor of Object.values(a?.workspace?.editors || {})) editor?.flushPending?.();
 }
 
+/** The editor that shows a note now. A save elsewhere can put a new one in place of `editor`. */
+export function liveEditor(editor) {
+  const a = app();
+  if (editor.host.isConnected) return editor;
+  const open = [a.editor, ...Object.values(a.workspace?.editors || {})].map((pane) => pane?.blockEditor);
+  return open.find((e) => e?.noteId === editor.noteId && e.host.isConnected) || editor;
+}
+
 function refreshEditor(id) {
   const editor = app()?.editor;
   if (editor?.currentId === id) editor.open(id);
 }
 
-async function ensureView() {
-  viewPromise ||= Promise.resolve(cvModule).then(({ CollectionView }) => {
-    const a = app();
-    return new CollectionView(a.db, {
-      flushDrafts,
-      refreshEditor,
-      openNote: (id) => a.openNote(id),
-      announce: (message) => a.toast?.(message),
-    });
-  });
-  return viewPromise;
-}
+const host = {
+  flushDrafts,
+  refreshEditor,
+  openNote: (id) => app().openNote(id),
+  announce: say,
+  // Changing several notes needs revision history, which loads with the properties module.
+  prepare: () => app().phase5Ready,
+  openHealth: (id) => openHealth(id),
+  newCollection: () => newCollection(),
+  importNotion: () => openNotionImport(),
+  importBase: (id) => importBaseFile(id),
+  exportBase: (id) => exportBaseFile(id),
+};
+
+// The engine subscribes before the view does, so the view never paints an old value.
+const getView = once(async () => {
+  await host.prepare();
+  const engine = await getEngine();
+  const { CollectionView } = await ui();
+  return new CollectionView(app().db, host, engine);
+});
+const getHealth = once(async () => {
+  const { HealthView } = await ui();
+  return new HealthView(app().db, host);
+});
 
 /** Open the Collections view, optionally on one collection or saved view. */
 export async function openCollections(collectionId = null, viewId = null) {
-  const view = await ensureView();
+  const view = await getView();
   await view.show(collectionId, viewId);
   return view;
 }
@@ -50,60 +92,156 @@ export async function openForNote(id) {
   return openCollections(where?.collectionId ?? null, where?.viewId ?? null);
 }
 
+export async function openHealth(collectionId = null) {
+  await (await getHealth()).show(collectionId);
+}
+
+const STARTER = [
+  { name: 'Status', type: 'status', options: ['To do', 'Doing', 'Done'] },
+  { name: 'Date', type: 'date' },
+  { name: 'Tags', type: 'multi-select' },
+];
+
+/** Ask for a name, create a collection, and open it unless told not to. Resolves with its note, or null. */
+export async function newCollection({ parentId = null, open = true } = {}) {
+  const { askName } = await ui();
+  const title = await askName('New collection', 'Untitled collection');
+  if (!title) return null;
+  const { db } = app();
+  const note = await createCollection(db, { title, schema: STARTER, parentId });
+  await db.flush();
+  if (open) await openCollections(note.id);
+  return note;
+}
+
+let importDialog = null;
 export async function openNotionImport() {
-  if (!importDialog) {
-    const { NotionImportDialog } = cvModule;
-    const a = app();
-    importDialog = new NotionImportDialog(a.db, {
-      announce: (message) => a.toast?.(message),
-      onImported: (result) => {
-        void renderSidebar();
-        void openCollections(result.collectionId);
-      },
-    });
-  }
+  const { NotionImportDialog } = await ui();
+  importDialog ||= new NotionImportDialog(app().db, {
+    announce: say,
+    onImported: (result) => void openCollections(result.collectionId),
+  });
   importDialog.show();
   return importDialog;
 }
 
-// --- sidebar list + editor entry button ---------------------------------
+function pickFile(accept) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.addEventListener('change', () => resolve(input.files[0] ?? null));
+    input.addEventListener('cancel', () => resolve(null));
+    input.click();
+  });
+}
 
-let sidebar = null;
+/** Add an Obsidian .base file to a collection, or make a new collection from it. */
+export async function importBaseFile(collectionId = null) {
+  const file = await pickFile('.base,.yaml,.yml');
+  if (!file) return;
+  const { importBase } = await ui();
+  try {
+    const result = await importBase(app().db, await file.text(), {
+      collectionId,
+      title: file.name.replace(/\.(base|ya?ml)$/i, ''),
+    });
+    await openCollections(result.collectionId, result.viewId);
+    say(
+      [
+        'Added ' + result.views + (result.views === 1 ? ' view' : ' views') + ' to ' + result.title + '.',
+        ...result.warnings,
+      ].join(' '),
+      { duration: result.warnings.length ? 20_000 : undefined },
+    );
+  } catch (error) {
+    say('Could not read ' + file.name + '. ' + error.message, { tone: 'error' });
+  }
+}
 
-async function renderSidebar() {
+export async function exportBaseFile(collectionId) {
+  const { exportBase } = await ui();
+  const { text, name, warnings } = await exportBase(app().db, collectionId);
+  downloadText(text, name, 'text/yaml');
+  const { title } = app().db.getNote(collectionId);
+  say(['Saved ' + name + '. In Obsidian, keep its rows in a folder called ' + title + '.', ...warnings].join(' '), {
+    duration: 12_000,
+  });
+}
+
+/** Keep a note where it was dropped among its siblings. */
+export async function placeInOrder(id, parentId, ids, seed) {
+  const a = app();
+  flushDrafts();
+  try {
+    await placeNote(a.db, id, parentId, ids, seed);
+    if (seed) {
+      const sortMode = a.db.config.sortMode || 'updated';
+      a.db.setConfig({ sortMode: 'manual' });
+      say('Notes now keep the order you give them.', {
+        action: { label: 'Undo', run: () => a.db.setConfig({ sortMode }) },
+      });
+    }
+    refreshEditor(id);
+    a.noteList.expandTo(id);
+    a.noteList.render();
+  } catch (error) {
+    say(error.message, { tone: 'error' });
+  }
+}
+
+/** Draw a chart block. The fence stays in the row, hidden until someone edits it as text. */
+export async function showChart(hostEl, row, block, editor) {
   const a = app();
   if (!a?.db) return;
-  const collections = await listCollections(a.db);
-  if (!collections.length) {
-    sidebar?.remove();
-    sidebar = null;
-    return;
+  for (const type of ['keydown', 'beforeinput', 'input', 'paste', 'mousedown'])
+    hostEl.addEventListener(type, (event) => event.stopPropagation());
+  const [{ mountChart }, engine] = await Promise.all([ui(), getEngine()]);
+  if (!hostEl.isConnected) return;
+  mountChart(hostEl, {
+    db: a.db,
+    engine,
+    source: block.text,
+    save: (text) => {
+      const key = document.activeElement?.dataset.chart;
+      editor.setBlock(block, { text });
+      const again = () => editor.host.querySelector(`.blk-row[data-id="${block.id}"] [data-chart="${key}"]`);
+      if (key) void waitFor(again).then((el) => el?.focus());
+    },
+    openView: (collectionId, viewId) => void openCollections(collectionId, viewId),
+    showSource: () => {
+      row.classList.toggle('is-source');
+      if (row.classList.contains('is-source')) row.querySelector('.blk')?.focus();
+    },
+  });
+}
+
+async function waitFor(find) {
+  for (let i = 0; i < 20; i++) {
+    const found = find();
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  if (!sidebar) {
-    const anchor = document.getElementById('tag-filter');
-    if (!anchor?.parentNode) return;
-    sidebar = document.createElement('section');
-    sidebar.className = 'saved-searches cv-sidebar';
-    sidebar.setAttribute('aria-labelledby', 'cv-sidebar-title');
-    anchor.parentNode.insertBefore(sidebar, anchor);
-  }
-  sidebar.innerHTML =
-    '<header><h2 id="cv-sidebar-title">Collections</h2></header><div class="cv-sidebar__list">' +
-    collections
-      .map(
-        (c) =>
-          '<button type="button" class="cv-sidebar__item" data-cv-sidebar="' +
-          c.id.replace(/"/g, '&quot;') +
-          '">▦ ' +
-          c.title.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]) +
-          '</button>',
-      )
-      .join('') +
-    '</div>';
-  sidebar.onclick = (event) => {
-    const button = event.target.closest('[data-cv-sidebar]');
-    if (button) void openCollections(button.dataset.cvSidebar);
-  };
+  return null;
+}
+
+// --- sidebar list + editor entry button ---------------------------------
+
+async function renderSidebar() {
+  const listEl = document.getElementById('collections-list');
+  if (!app()?.db || !listEl) return;
+  const collections = await listCollections(app().db);
+  listEl.replaceChildren(
+    ...collections.map((c) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'collections-nav__item';
+      button.dataset.collection = c.id;
+      button.innerHTML = icon('table') + '<span></span>';
+      button.lastChild.textContent = c.title;
+      return button;
+    }),
+  );
 }
 
 async function refreshEntry() {
@@ -114,8 +252,7 @@ async function refreshEntry() {
   const note = id ? a.db.getNote(id) : null;
   const candidate =
     note &&
-    (hasMarker(note.content, COLLECTION_KEY) ||
-      hasMarker(note.content, VIEW_KEY) ||
+    ([COLLECTION_KEY, VIEW_KEY, TEMPLATE_KEY].some((key) => hasMarker(note.content, key)) ||
       (note.parentId && hasMarker(a.db.getNote(note.parentId)?.content, COLLECTION_KEY)));
   const existing = editorEl.querySelector('.cv-entry');
   if (!candidate) {
@@ -133,19 +270,21 @@ async function refreshEntry() {
   button.type = 'button';
   button.className = 'btn btn--ghost cv-entry';
   button.dataset.note = id;
-  button.textContent =
+  button.innerHTML = icon('table');
+  button.append(
     where.kind === 'collection'
-      ? '▦ Open as collection'
+      ? ' Open as collection'
       : where.kind === 'view'
-        ? '▦ Open saved view'
-        : '▦ Open collection';
+        ? ' Open saved view'
+        : ' Open collection',
+  );
   button.addEventListener('click', () => void openCollections(where.collectionId, where.viewId));
   const title = editorEl.querySelector('.editor__title');
   if (title?.parentNode) title.parentNode.insertBefore(button, title.nextSibling);
   else editorEl.prepend(button);
 }
 
-/** Wire sidebar list and editor entry button; cheap and idempotent. */
+/** Wire the sidebar, menu and editor entry points; cheap and idempotent. */
 export function installCollections() {
   if (installed || !app()?.db) return;
   installed = true;
@@ -162,6 +301,12 @@ export function installCollections() {
   if (editorEl) new MutationObserver(() => schedule()).observe(editorEl, { childList: true });
   document.addEventListener('click', (event) => {
     if (event.target.closest?.('.note-item')) schedule();
+  });
+  document.getElementById('collections-btn')?.addEventListener('click', () => void openForNote(app().currentId));
+  document.getElementById('new-collection')?.addEventListener('click', () => void newCollection());
+  document.getElementById('collections-list')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-collection]');
+    if (button) void openCollections(button.dataset.collection);
   });
   schedule();
 }

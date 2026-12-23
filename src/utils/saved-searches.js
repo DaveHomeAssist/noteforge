@@ -1,7 +1,7 @@
 import { uid } from './helpers.js';
 
 export const SAVED_SEARCH_LIMIT = 30;
-export const SAVED_SEARCH_SORTS = Object.freeze(['updated', 'created', 'title']);
+export const SAVED_SEARCH_SORTS = Object.freeze(['updated', 'created', 'title', 'manual']);
 
 function cleanRecord(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;

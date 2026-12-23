@@ -6,11 +6,12 @@
 import { escapeHtml, truncate, formatDate } from '../utils/helpers.js';
 import { parseQuery, noteMatchesFilters, scoreNote } from '../utils/search-query.js';
 import { fuzzyHighlight } from '../utils/fuzzy.js';
-import { buildForest, flattenForest } from '../utils/tree.js';
+import { splitFrontmatterSource } from '../utils/frontmatter-boundary.js';
+import { buildForest, flattenForest, manualOrder } from '../utils/tree.js';
 import { createSelection, toggleSelection, pruneSelection } from '../utils/selection.js';
 import { icon } from '../ui/icons.js';
 
-const SORT_MODES = ['updated', 'created', 'title'];
+const SORT_MODES = ['updated', 'created', 'title', 'manual'];
 const ROW_STRIDE = 72; // px per row — MUST equal the fixed .note-item height in styles.css
 const VIRTUALIZE_THRESHOLD = 80; // below this many rows, just render them all
 const OVERSCAN = 6; // rows rendered beyond the viewport on each side
@@ -21,6 +22,7 @@ export class NoteList {
    * @param {import('../core/database.js').Database} db
    * @param {{ onOpen:(id:string)=>void, onTogglePin:(id:string)=>void,
    *           onOpenArchived?:(id:string)=>void, onReparent?:(id:string, parentId:string|null)=>void,
+   *           onPlace?:(id:string, parentId:string|null, ids:string[], seed:boolean)=>void,
    *           onNewChild?:(parentId:string)=>void, onSelectionChange?:(ids:string[])=>void }} handlers
    * @param {import('../core/window-state.js').WindowState} windowState
    */
@@ -32,6 +34,7 @@ export class NoteList {
     this.onOpenArchived = handlers.onOpenArchived || handlers.onOpen;
     this.onTogglePin = handlers.onTogglePin;
     this.onReparent = handlers.onReparent;
+    this.onPlace = handlers.onPlace;
     this.onNewChild = handlers.onNewChild;
     this.onSelectionChange = handlers.onSelectionChange || (() => {});
     this.query = '';
@@ -183,10 +186,16 @@ export class NoteList {
     // Reuse locale setup for this sort, including timestamp ties in large vaults.
     const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
     const byTitle = (a, b) => collator.compare(a.title || '', b.title || '');
+    const orders = new Map();
+    const order = (note) => {
+      if (!orders.has(note)) orders.set(note, manualOrder(note));
+      return orders.get(note);
+    };
     const base = {
       updated: (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
       created: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
       title: byTitle,
+      manual: (a, b) => (order(a) ?? Infinity) - (order(b) ?? Infinity) || 0,
     }[this.#sortMode()];
     // Equal timestamps (or titles) fall back to title, then id, so the order is
     // the same on every render instead of following storage load order.
@@ -264,6 +273,7 @@ export class NoteList {
     }
     const { rows, searching } = this.#currentRows();
     this._rows = rows;
+    this._searching = searching;
     const visibleIds = new Set(rows.map((row) => row.note.id));
     const selectedBefore = this.selection.ids.size;
     this.selection = pruneSelection(this.selection, (id) => visibleIds.has(id));
@@ -308,7 +318,15 @@ export class NoteList {
     if (topPad) parts.push(`<div class="note-list__pad" style="height:${topPad}px"></div>`);
     for (let i = start; i < end; i++) parts.push(this.#rowHtml(rows[i], freeText));
     if (botPad) parts.push(`<div class="note-list__pad" style="height:${botPad}px"></div>`);
+    // Redrawing must not drop keyboard focus out of the list.
+    const active = this.els.list.contains(document.activeElement) ? document.activeElement : null;
+    const activeId = active?.closest('.note-item')?.dataset.id;
+    const control = ['open', 'twist', 'add', 'pin', 'select'].find((name) => active && name in active.dataset);
     this.els.list.innerHTML = parts.join('');
+    if (activeId && control)
+      this.els.list
+        .querySelector(`.note-item[data-id="${CSS.escape(activeId)}"] [data-${control}]`)
+        ?.focus({ preventScroll: true });
     this._window = { start, end, virtualize };
     this.#markActive();
   }
@@ -338,7 +356,7 @@ export class NoteList {
           ${twist}
           <button class="note-item__main" data-open>
             <span class="note-item__title">${title}</span>
-            <span class="note-item__snippet">${this.#hlSubstring(truncate(note.content, 90), freeText)}</span>
+            <span class="note-item__snippet">${this.#hlSubstring(truncate(this.#snippet(note), 90), freeText)}</span>
             <span class="note-item__meta">
               ${this.#sortMode() === 'title' ? '' : formatDate(this.#sortMode() === 'created' ? note.createdAt : note.updatedAt)}
               ${this.activeTag ? '' : note.tags.map((t) => '#' + escapeHtml(t)).join(' ')}
@@ -346,6 +364,12 @@ export class NoteList {
           </button>
           ${note.isArchived ? '<span class="note-item__state">Archived</span>' : `<button class="note-item__add" data-add title="New sub-note" aria-label="New sub-note">＋</button><button class="note-item__pin" data-pin title="${note.pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin note" aria-pressed="${note.pinned}">${icon('pin')}</button>`}
         </div>`;
+  }
+
+  /** The note's own words: its properties are not a preview. */
+  #snippet(note) {
+    const split = splitFrontmatterSource(note.content);
+    return split.hasFrontmatter ? split.body.trimStart() : note.content;
   }
 
   #onListClick(e) {
@@ -381,7 +405,59 @@ export class NoteList {
     this.focusSelectionControl(id);
   }
 
+  /** Siblings of a row in the order shown, with their parent. Null while a search flattens the tree. */
+  #siblings(id) {
+    const rows = this._rows || [];
+    const live = new Set(rows.map((row) => row.note.id));
+    const parentOf = (note) => (live.has(note.parentId) ? note.parentId : null);
+    const row = rows.find((r) => r.note.id === id);
+    if (!row || this.#searching()) return null;
+    const parentId = parentOf(row.note);
+    return {
+      parentId,
+      ids: rows.filter((r) => parentOf(r.note) === parentId && r.depth === row.depth).map((r) => r.note.id),
+    };
+  }
+
+  #searching() {
+    return this._searching === true;
+  }
+
+  /** Put a note before or after another one, or first inside it, and keep that order. */
+  #place(id, targetId, where) {
+    const target = (this._rows || []).find((row) => row.note.id === targetId);
+    const group =
+      where === 'inside'
+        ? this.#siblings(this._rows[this._rows.indexOf(target) + 1]?.note.id) // its first child
+        : this.#siblings(targetId);
+    if (!target || !group) return null;
+    const ids = group.ids.filter((x) => x !== id);
+    ids.splice(where === 'inside' ? 0 : ids.indexOf(targetId) + (where === 'after' ? 1 : 0), 0, id);
+    const seed = this.#sortMode() !== 'manual';
+    if (ids.join() === group.ids.join() && !seed) return null;
+    return this.onPlace?.(id, group.parentId, ids, seed);
+  }
+
+  /** Move a note one place among its siblings. A promise, or null when it is already at the end. */
+  moveBy(id, step) {
+    const group = this.#siblings(id);
+    const other = group?.ids[group.ids.indexOf(id) + step];
+    return other ? this.#place(id, other, step < 0 ? 'before' : 'after') : null;
+  }
+
   #onListKeydown(event) {
+    const row = event.target.closest('.note-item');
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if (row && step && event.altKey && event.shiftKey) {
+      event.preventDefault();
+      const { id } = row.dataset;
+      void this.moveBy(id, step)?.then(() => {
+        this.render();
+        this.reveal(id);
+        this.els.list.querySelector(`.note-item[data-id="${CSS.escape(id)}"] [data-open]`)?.focus();
+      });
+      return;
+    }
     const select = event.target.closest('[data-select]');
     const item = select?.closest('.note-item');
     const ordered = (this._rows || []).map((row) => row.note.id);
@@ -469,9 +545,21 @@ export class NoteList {
     e.dataTransfer.dropEffect = 'move';
     this.#clearDropMarks();
     const item = e.target.closest('.note-item');
-    if (item && item.dataset.id !== this.dragId) item.classList.add('note-item--drop-into');
+    if (item && item.dataset.id !== this.dragId)
+      item.classList.add('note-item--drop-' + this.#dropZone(item, e.clientY));
     else if (e.target === this.els.list || e.target.closest('.note-list__pad'))
       this.els.list.classList.add('note-list--drop-root');
+  }
+
+  /** The edges of a row mean between rows; the middle means inside it. */
+  #dropZone(item, y) {
+    if (!this.onPlace || this.#searching()) return 'into';
+    const box = item.getBoundingClientRect();
+    const at = (y - box.top) / box.height;
+    if (at < 0.25) return 'before';
+    if (at <= 0.75) return 'into';
+    // Below an open note is the top of its children.
+    return item.querySelector('[data-twist][aria-expanded="true"]') ? 'inside' : 'after';
   }
 
   #onDrop(e) {
@@ -479,9 +567,14 @@ export class NoteList {
     e.preventDefault();
     const item = e.target.closest('.note-item');
     const dragged = this.dragId;
+    const zone = item && this.#dropZone(item, e.clientY);
     this.#clearDrag();
     if (item) {
       if (item.dataset.id === dragged) return; // dropped on itself — no-op
+      if (zone !== 'into') {
+        void this.#place(dragged, item.dataset.id, zone);
+        return;
+      }
       this.onReparent?.(dragged, item.dataset.id); // nest under target
     } else if (e.target === this.els.list || e.target.closest('.note-list__pad')) {
       this.onReparent?.(dragged, null); // genuine empty space or a virtualization pad — move to top level
@@ -491,9 +584,9 @@ export class NoteList {
 
   #clearDropMarks() {
     this.els.list.classList.remove('note-list--drop-root');
-    this.els.list.querySelectorAll('.note-item--drop-into').forEach((el) => {
-      el.classList.remove('note-item--drop-into');
-    });
+    for (const zone of ['into', 'before', 'after', 'inside'])
+      for (const el of this.els.list.querySelectorAll('.note-item--drop-' + zone))
+        el.classList.remove('note-item--drop-' + zone);
   }
 
   #clearDrag() {

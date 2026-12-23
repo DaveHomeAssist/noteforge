@@ -181,6 +181,37 @@ export function buildCommands(ctx) {
       run: () => void import('./collections.js').then((m) => m.openForNote(app.currentId)),
     },
     {
+      id: 'new-collection',
+      title: 'New collection',
+      hint: 'Collections',
+      icon: 'plus',
+      run: () => void import('./collections.js').then((m) => m.newCollection()),
+    },
+    {
+      id: 'structure-health',
+      title: 'Structure Health',
+      hint: 'Rows, links and IDs that need attention',
+      icon: 'list-collapse',
+      run: () => void import('./collections.js').then((m) => m.openHealth()),
+    },
+    {
+      id: 'base-import',
+      title: 'Import Obsidian .base',
+      hint: 'Collections',
+      icon: 'upload',
+      run: () => void import('./collections.js').then((m) => m.importBaseFile()),
+    },
+    ...(cur
+      ? [-1, 1].map((step) => ({
+          id: step < 0 ? 'note-up' : 'note-down',
+          title: step < 0 ? 'Move note up in the list' : 'Move note down in the list',
+          hint: 'Manual order',
+          keys: ['Alt', 'Shift', step < 0 ? '↑' : '↓'],
+          icon: step < 0 ? 'arrow-up' : 'arrow-down',
+          run: () => void app.noteList.moveBy(app.currentId, step),
+        }))
+      : []),
+    {
       id: 'notion-import',
       title: 'Import Notion database (CSV)',
       hint: 'Collections',

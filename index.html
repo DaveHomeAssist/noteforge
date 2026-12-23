@@ -79,6 +79,7 @@
                 <button id="find-replace-btn" class="menu__item" role="menuitem" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-text-search"></use></svg> Find and replace <span class="menu__hint">Ctrl/⌘ F</span></button>
                 <button id="tasks-btn" class="menu__item" role="menuitem" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-square-check-big"></use></svg> Tasks</button>
                 <button id="calendar-btn" class="menu__item" role="menuitem" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-calendar"></use></svg> Calendar</button>
+                <button id="collections-btn" class="menu__item" role="menuitem" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-table"></use></svg> Collections</button>
                 <button id="archive-btn" class="menu__item" role="menuitem" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-archive"></use></svg> Archive</button>
                 <button id="trash-btn" class="menu__item" role="menuitem" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-trash-2"></use></svg> Trash <span id="trash-badge" class="menu__badge" hidden></span></button>
               </div>
@@ -116,6 +117,11 @@
         <p id="search-help" class="search__help">Filter with <code>tag:projects</code>, <code>in:title</code> or <code>has:banner</code>.</p>
       </div>
 
+      <section id="collections-nav" class="collections-nav" aria-labelledby="collections-nav-title">
+        <header><h2 id="collections-nav-title">Collections</h2><button id="new-collection" type="button" class="btn btn--ghost" aria-label="New collection"><svg class="icon" aria-hidden="true" focusable="false"><use href="%BASE_URL%icons.svg#i-plus"></use></svg> New</button></header>
+        <div id="collections-list" class="collections-nav__list"></div>
+      </section>
+
       <div id="tag-filter" class="tag-filter" role="group" aria-label="Filter notes by tag"></div>
 
       <div class="list-controls">
@@ -126,6 +132,7 @@
             <option value="updated">Updated</option>
             <option value="created">Created</option>
             <option value="title">Title A–Z</option>
+            <option value="manual">Manual</option>
           </select>
         </label>
       </div>

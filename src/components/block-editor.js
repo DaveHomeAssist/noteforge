@@ -130,6 +130,22 @@ const SLASH_ITEMS = [
     hint: "Insert today's date",
     apply: { type: 'date' },
   },
+  {
+    key: 'collection database',
+    group: 'insert',
+    icon: 'folder-kanban',
+    label: 'Collection',
+    hint: 'Table, board or calendar of notes',
+    apply: { type: 'collection' },
+  },
+  {
+    key: 'chart',
+    group: 'insert',
+    icon: 'chart-column',
+    label: 'Chart',
+    hint: 'Bars or a line from a collection',
+    apply: { type: 'code', meta: { lang: 'nf-chart' }, text: '' },
+  },
   { key: 'image', group: 'insert', icon: 'image', label: 'Image', hint: 'Upload a picture', apply: { type: 'image' } },
 ];
 
@@ -308,6 +324,25 @@ export class BlockEditor {
       this.#render();
     }
     return block.meta.blockId;
+  }
+
+  /** Change one block from outside the editable text: a chart's settings, a link to a new collection. */
+  setBlock(block, patch, index = null) {
+    const here = this.blocks.includes(block);
+    if (!here && index === null) return;
+    this.#syncFocused();
+    this.sourceDirty = true;
+    if (here) {
+      Object.assign(block, patch);
+      this.#rerenderRowShell(block);
+    } else {
+      // The note was read again while a dialog was open, which drops a block still empty.
+      const same = block.text && this.blocks[index]?.text === block.text;
+      this.blocks.splice(index, same ? 1 : 0, makeBlock('paragraph', patch.text));
+      this.#dropFocusAndRender();
+    }
+    this.#snapshot();
+    this.onChange();
   }
 
   #loadSource(markdown) {
@@ -1684,6 +1719,11 @@ export class BlockEditor {
     }
     this.#closeMenu();
     const spec = item.apply;
+    if (spec.type === 'collection') {
+      content.textContent = block.text;
+      this.enhancer?.newCollection?.(block, this);
+      return;
+    }
 
     // Image: open a file picker and insert a filled image block on choose (no
     // persistent empty block). URL images can still be typed as ![alt](url).
@@ -1729,8 +1769,13 @@ export class BlockEditor {
     } else {
       block.type = spec.type;
       block.meta = spec.meta ? { ...spec.meta, indent: block.meta?.indent || 0 } : {};
-      if (spec.type === 'code') block.meta = { lang: '' };
+      if (spec.type === 'code') block.meta = { lang: spec.meta?.lang || '' };
       if (typeof spec.text === 'string') block.text = spec.text; // callout / table scaffold
+      if (spec.meta?.lang && this.#indexOf(block.id) === this.blocks.length - 1) {
+        // A chart shows no text line of its own, so leave one below it to type in.
+        this.blocks.push(makeBlock('paragraph', ''));
+        this.#render();
+      }
       this.#rerenderRowShell(block);
       this.#focusBlock(block.id, spec.text ? 'end' : 'start');
     }

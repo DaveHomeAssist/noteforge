@@ -17,6 +17,8 @@ export const ICON_NAMES = [
   'arrow-up-to-line',
   'calendar',
   'calendar-days',
+  'chart-column',
+  'chart-gantt',
   'check',
   'chevron-down',
   'chevron-left',

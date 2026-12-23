@@ -34,6 +34,11 @@
 .cv__actions {
   margin-inline-start: auto;
 }
+.cv__tab,
+.cv__cal-item,
+.cv__tl-bar {
+  font-family: inherit;
+}
 .cv__tab {
   padding: 4px 10px;
   border: 1px solid transparent;
@@ -42,34 +47,64 @@
   color: var(--text);
   cursor: pointer;
 }
-.cv__tab[aria-selected="true"] {
+.cv__tab[aria-pressed="true"] {
   border-color: var(--border);
   background: var(--bg-elev);
   font-weight: 600;
 }
-.cv__columns {
+.cv__menu {
   position: relative;
 }
-.cv__columns summary {
+.cv__menu summary {
   list-style: none;
   cursor: pointer;
 }
-.cv__columns-list {
+.cv__menu summary::-webkit-details-marker {
+  display: none;
+}
+.cv__menu-list {
   position: absolute;
   z-index: 5;
   right: 0;
   display: grid;
+  gap: 2px;
+  width: max-content;
   min-width: 220px;
-  max-height: 50vh;
+  max-width: min(340px, calc(100vw - 24px));
+  max-height: 60dvh;
   overflow: auto;
   padding: 8px;
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--bg-elev);
+  box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 18%));
 }
-.cv__columns-list label {
-  white-space: nowrap;
+.cv__menu-list > .btn {
+  justify-content: flex-start;
+  text-align: start;
+}
+.cv__menu-list p {
+  margin: 4px 8px;
+  max-width: 260px;
+}
+.cv__menu-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cv__menu-row > :first-child {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cv__menu-row [aria-pressed="false"] .icon {
+  opacity: 0.35;
 }
 .cv select,
+.cv-dialog select,
+.cv-dialog textarea,
+.cv-dialog input:not([type="checkbox"]),
 .cv input[type="text"] {
   padding: 4px 6px;
   border: 1px solid var(--border);
@@ -98,7 +133,7 @@
   padding: 6px 10px;
   border-block-end: 1px solid var(--border);
   text-align: start;
-  vertical-align: top;
+  vertical-align: middle;
   white-space: nowrap;
   max-width: 360px;
   overflow: hidden;
@@ -140,6 +175,9 @@
 .cv__editor {
   width: 100%;
   min-width: 120px;
+}
+.cv-chip + .cv-chip {
+  margin-inline-start: 4px;
 }
 .cv-chip {
   display: inline-block;
@@ -194,6 +232,9 @@
   padding: 0;
   list-style: none;
 }
+.cv__index-item span {
+  margin-inline-start: 10px;
+}
 .cv__index button {
   width: 100%;
   padding: 10px 12px;
@@ -227,16 +268,6 @@
 }
 .cv-entry {
   margin: 6px 0;
-}
-.cv-sidebar button {
-  display: block;
-  width: 100%;
-  padding: 4px 8px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  text-align: start;
-  cursor: pointer;
 }
 .cv__table th[data-head] {
   position: sticky;
@@ -368,7 +399,6 @@
   gap: 4px;
 }
 .cv__cal-cell--out {
-  opacity: 0.5;
   background: var(--bg-sunken);
 }
 .cv__cal-cell--today {
@@ -421,5 +451,274 @@
   inset-block: 2px;
   min-width: 10px;
   background: var(--accent, #4a7cff);
-  color: #fff;
+  color: var(--color-on-accent);
+}
+
+.cv__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cv__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.cv__filter-group {
+  display: grid !important;
+  gap: 6px !important;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 6px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.cv__problem {
+  color: var(--danger);
+}
+.cv__formula {
+  width: min(420px, 70vw);
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.cv__group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv__group-row td {
+  background: var(--bg-sunken) !important;
+}
+.cv__group-row .cv__group-toggle {
+  position: sticky;
+  left: 10px;
+}
+.cv__group--closed {
+  flex-basis: 150px;
+}
+.cv__section {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.cv__section h3,
+.cv__tl-group {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.cv__tl-group {
+  margin-top: 8px;
+}
+.cv__group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+.cv__cal-entry {
+  display: grid;
+  gap: 1px;
+  font-size: 0.75rem;
+}
+.cv-dialog {
+  width: min(520px, 94vw);
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+}
+.cv-dialog__body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px;
+}
+.cv-dialog__group {
+  display: grid;
+  gap: 12px;
+}
+.cv-dialog__group[hidden],
+.cv-field[hidden],
+.cv-check[hidden] {
+  display: none;
+}
+.cv-dialog__body p {
+  margin: 0;
+}
+.cv-dialog__status {
+  min-height: 1.4em;
+  margin: 0;
+  padding: 0 18px;
+  color: var(--danger);
+}
+.cv-dialog__footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 18px;
+  border-block-start: 1px solid var(--border);
+}
+.cv-dialog__gap {
+  flex: 1;
+}
+.cv-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+.cv-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cv-functions {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.cv-pick {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  height: min(300px, 40dvh);
+  overflow: auto;
+}
+.health__group {
+  max-width: 900px;
+  margin-bottom: 20px;
+}
+.health__head,
+.health__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.health__head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.health__list {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.health__list li {
+  padding: 8px 0;
+  border-block-end: 1px solid var(--border);
+}
+.health__list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.health__list li > .btn {
+  flex: 0 1 auto;
+  max-width: 45%;
+  white-space: normal;
+}
+.health__list p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.nf-chart {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+.nf-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.nf-chart select {
+  max-width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text);
+}
+.nf-chart__plot {
+  min-height: 60px;
+  overflow: hidden;
+}
+.nf-chart svg:not(.icon) {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+.nf-chart svg text {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+.nf-chart svg .nf-chart__value {
+  fill: var(--text);
+}
+.nf-chart__bar {
+  fill: var(--accent);
+}
+.nf-chart__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.nf-chart__dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.nf-chart__axis,
+.nf-chart__grid {
+  stroke: var(--border);
+}
+.nf-chart__hit {
+  fill: transparent;
+}
+.nf-chart__mark:hover .nf-chart__hit {
+  fill: var(--accent-weak);
+}
+.nf-chart__foot {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.nf-chart__foot table {
+  border-collapse: collapse;
+}
+.nf-chart__foot :is(th, td) {
+  padding: 3px 14px 3px 0;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+}
+.blk-row--chart:not(.is-source) > .blk {
+  display: none;
+}
+@media (max-width: 720px) {
+  .cv__actions {
+    margin-inline-start: 0;
+  }
+  .cv__menu {
+    position: static;
+  }
+  .cv__menu-list {
+    position: fixed;
+    inset: auto 12px 72px;
+    width: auto;
+    max-width: none;
+  }
+  .cv__cal-grid {
+    min-width: 640px;
+  }
 }

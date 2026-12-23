@@ -26,7 +26,30 @@ export function createBlockEditorPhase5Enhancer() {
       host.appendChild(details);
     },
 
+    /** Create a collection inside this note and leave a link to it where the slash was. */
+    newCollection(block, editor) {
+      const index = editor.blocks.indexOf(block);
+      void import('../app/collections.js').then(async (m) => {
+        const note = await m.newCollection({ parentId: editor.noteId, open: false });
+        if (!note) return;
+        m.liveEditor(editor).setBlock(
+          block,
+          { text: [block.text.trim(), `[[${note.title}]]`].filter(Boolean).join(' ') },
+          index,
+        );
+        await m.openCollections(note.id);
+      });
+    },
+
     decorateRow(row, block, editor) {
+      if (block.type === 'code' && block.meta?.lang === 'nf-chart') {
+        const host = element('div', 'nf-chart');
+        host.contentEditable = 'false';
+        row.classList.add('blk-row--chart');
+        row.append(host);
+        void import('../app/collections.js').then((m) => m.showChart(host, row, block, editor));
+        return;
+      }
       if (!blockSupportsId(block)) return;
       const button = element('button', 'blk-copy-link');
       button.type = 'button';

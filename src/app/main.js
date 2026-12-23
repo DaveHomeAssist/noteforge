@@ -230,6 +230,7 @@ class App {
         onOpenArchived: (id) => this.#showArchive(id),
         onTogglePin: (id) => this.togglePin(id),
         onReparent: (id, parentId) => this.reparent(id, parentId),
+        onPlace: (...where) => import('./collections.js').then((m) => m.placeInOrder(...where)),
         onNewChild: (parentId) => this.newChild(parentId),
         onSelectionChange: (ids) => this.#selectionChanged(ids),
       },
