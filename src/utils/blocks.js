@@ -104,14 +104,16 @@ const escCell = (c) =>
     .replace(/\n/g, ' ');
 const alignSep = (a) => (a === 'center' ? ':---:' : a === 'right' ? '---:' : a === 'left' ? ':---' : '---');
 
-/** Markdown string -> Block[]. Always returns at least one block. */
-export function parse(md) {
+/** Markdown string -> Block[]. Always returns at least one block. When `spans`
+ * is given, it receives each block's [first line, line after the last]. */
+export function parse(md, spans) {
   const lines = String(md ?? '')
     .replace(/\r\n?/g, '\n')
     .split('\n');
   const blocks = [];
   let i = 0;
   let para = null; // buffer for consecutive plain lines
+  let at = 0; // first line of the block being read
 
   // A blank line between two same-family list items is a real boundary (two
   // separate lists). We record it as meta.blankBefore so serialize() can re-emit
@@ -125,6 +127,8 @@ export function parse(md) {
       if (last && LIST_TYPES.has(last.type)) b.meta = { ...b.meta, blankBefore: true };
     }
     blocks.push(b);
+    // Single-line branches push before they advance `i`.
+    spans?.push([at, Math.max(i, at + 1)]);
     sawBlank = false;
   };
 
@@ -133,6 +137,7 @@ export function parse(md) {
       push(makeBlock('paragraph', para));
       para = null;
     }
+    at = i;
   };
 
   while (i < lines.length) {
@@ -297,6 +302,7 @@ export function parse(md) {
     }
 
     // plain text -> accumulate into a paragraph (soft breaks preserved)
+    if (para === null) at = i;
     para = para === null ? line : para + '\n' + line;
     i++;
   }
@@ -351,7 +357,8 @@ export function serialize(blocks) {
   return out;
 }
 
-function renderBlockToMd(block, numbers) {
+/** One block's canonical Markdown; `numbers` comes from numberedLabels(). */
+export function renderBlockToMd(block, numbers) {
   const indent = '  '.repeat(block.meta?.indent || 0);
   const text =
     blockSupportsId(block) && block.meta?.blockId

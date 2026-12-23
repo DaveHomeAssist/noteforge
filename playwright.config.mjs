@@ -58,6 +58,7 @@ export default defineConfig({
         "editor-adoption.spec.mjs",
         "review-findings.spec.mjs",
         "legacy-capture.spec.mjs",
+        "record-vault.spec.mjs",
       ],
       use: { browserName, channel: undefined },
     })),

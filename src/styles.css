@@ -1989,6 +1989,14 @@ html[data-font="l"] .editor {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
+.storage-error--records {
+  flex-wrap: wrap;
+  width: max-content;
+}
+.storage-error--records p {
+  flex: 1 1 280px;
+  margin: 0;
+}
 
 /* Component clarity: a quiet shell, explicit actions, and a notes-first sidebar. */
 .rail {

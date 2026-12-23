@@ -1,11 +1,16 @@
 import { normalizeTitle } from '../utils/helpers.js';
 
+/** Aliases a stored record's typed frontmatter declares (schema v7). */
+export function frontmatterAliases(record) {
+  const value = record?.front?.props?.find((property) => property.key === 'aliases')?.value;
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? value : [];
+}
+
 // Archived/trashed notes do not own live link names. Source spelling stays intact.
 export function activeIdentityKeys(note) {
   if (!note || note.deletedAt != null || note.archivedAt != null) return [];
-  return [...new Set([note.title, ...(Array.isArray(note.aliases) ? note.aliases : [])].map(normalizeTitle))]
-    .filter(Boolean)
-    .sort();
+  const aliases = Array.isArray(note.aliases) ? note.aliases : frontmatterAliases(note.record);
+  return [...new Set([note.title, ...aliases].map(normalizeTitle))].filter(Boolean).sort();
 }
 
 export function introducedIdentityClaims(writes, current) {

@@ -41,9 +41,10 @@ export class RecoveryService {
     });
   }
 
+  /** This window's vault in the app's note shape, with the schema it is stored in. */
   vaultState() {
     return {
-      schemaVersion: CURRENT_SCHEMA_VERSION,
+      schemaVersion: this.db.schemaVersion ?? CURRENT_SCHEMA_VERSION,
       notes: [...this.db.notes.values()].map((note) => note.toJSON()),
       config: detached(this.db.config),
     };
@@ -143,15 +144,22 @@ export class RecoveryService {
     };
   }
 
+  /** Local history keeps Markdown whichever schema the vault is stored in. */
+  #committedNotes() {
+    return typeof this.db.readCommittedNotes === 'function'
+      ? this.db.readCommittedNotes()
+      : this.db.readCommittedVault();
+  }
+
   async ensureRollingSnapshots() {
-    const state = await this.db.readCommittedVault();
+    const state = await this.#committedNotes();
     const daily = await this.revisions.createSnapshot(state, { kind: 'daily', createdAt: this.now() });
     const weekly = await this.revisions.createSnapshot(state, { kind: 'weekly', createdAt: this.now() });
     return { daily, weekly };
   }
 
   async createLocalSnapshot() {
-    return this.revisions.createSnapshot(await this.db.readCommittedVault(), { kind: 'daily', createdAt: this.now() });
+    return this.revisions.createSnapshot(await this.#committedNotes(), { kind: 'daily', createdAt: this.now() });
   }
 
   async listLocalSnapshots() {

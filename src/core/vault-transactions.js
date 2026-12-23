@@ -24,7 +24,8 @@ function prefixRange(prefix) {
 }
 
 function sameDraft(left = [], right = []) {
-  const withoutVersions = (writes) => JSON.stringify(writes.map((write) => ({ ...write, expected: 0 })));
+  // `stored` is the record form of the same draft, added when an older draft is applied.
+  const withoutVersions = (writes) => JSON.stringify(writes.map(({ stored, ...write }) => ({ ...write, expected: 0 })));
   return withoutVersions(left) === withoutVersions(right);
 }
 
@@ -60,7 +61,7 @@ function validateWrites(writes, identity) {
 
 /** @typedef {{id:string, [key:string]:unknown}} RawNote */
 /** @typedef {{version:number, value:RawNote|null}} RecordValue */
-/** @typedef {{id:string, expected:number, value:RawNote|null, allowIdentityConflicts?:boolean}} NoteWrite */
+/** @typedef {{id:string, expected:number, value:RawNote|null, stored?:RawNote, allowIdentityConflicts?:boolean}} NoteWrite */
 /** @typedef {{key:string, expected:number, value:unknown, remove?:boolean}} ConfigWrite */
 /** @typedef {{generation:string, sequence?:number, notes?:NoteWrite[], config?:ConfigWrite[],
  * conflictId?:string, timestamp:string, resolution?:{id:string,fingerprint:string,action:'keep-current'|'save-copy'|'use-draft'},
@@ -369,8 +370,9 @@ function legacyChanges(backend, base, now, schemaVersion, normalize) {
  * @param {() => object|null} readLocal
  * @param {(raw: object, schemaVersion: unknown) => RawNote|null} normalize
  * @param {string} timestamp
+ * @param {(stored: RawNote|null) => RawNote|null} [open] stored note -> the shape legacy notes compare in
  */
-export function captureLegacy(db, storeName, readLocal, normalize, timestamp) {
+export function captureLegacy(db, storeName, readLocal, normalize, timestamp, open = (stored) => stored) {
   const tx = db.transaction(storeName, 'readwrite');
   const store = tx.objectStore(storeName);
   const result = { status: 'inactive', conflicts: [], seen: null };
@@ -446,7 +448,7 @@ export function captureLegacy(db, storeName, readLocal, normalize, timestamp) {
         if (
           change.kind === 'deletion'
             ? !current?.value
-            : canonicalJSON(current?.value ?? null) === canonicalJSON(change.value)
+            : canonicalJSON(open(current?.value ?? null)) === canonicalJSON(change.value)
         )
           return;
         if (drafts.has(draft)) return;
@@ -634,7 +636,7 @@ export function commitVault(db, storeName, mutation) {
           },
         ]);
         for (const write of notes)
-          store.put({ version: write.expected + 1, value: write.value }, NOTE_PREFIX + write.id);
+          store.put({ version: write.expected + 1, value: write.stored ?? write.value }, NOTE_PREFIX + write.id);
         for (const write of config) {
           if (write.remove) delete settings.values[write.key];
           else settings.values = { ...settings.values, [write.key]: write.value };

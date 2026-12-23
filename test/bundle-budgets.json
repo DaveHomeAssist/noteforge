@@ -127,8 +127,19 @@
     },
     "vaultRefresh": {
       "description": "Cross-window refresh hints and consistent clean-window adoption, loaded after the initial usable app.",
-      "entries": ["src/app/vault-refresh.js", "src/core/vault-refresh.js"],
+      "entries": [
+        "src/app/vault-refresh.js",
+        "src/core/vault-refresh.js"
+      ],
       "gzipBudget": 3072
+    },
+    "records": {
+      "description": "Schema v7 record codec and the note format update offer.",
+      "entries": [
+        "src/core/record-codec.js",
+        "src/app/record-upgrade.js"
+      ],
+      "gzipBudget": 6144
     },
     "precache": {
       "description": "Everything the service worker precaches for offline use (all of dist/ except sw.js itself).",

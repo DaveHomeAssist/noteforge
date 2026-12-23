@@ -100,7 +100,7 @@ export class ConflictView {
     try {
       this.flush();
       await this.db.flushCurrentWrites();
-      const snapshot = await this.db.storage.readCurrentVault();
+      const snapshot = await this.db.vault.read();
       if (!this.modal.isOpen || request !== this.request) return;
       this.choice.replaceChildren();
       for (const conflict of snapshot?.conflicts ?? []) {
@@ -184,7 +184,7 @@ export class ConflictView {
       const conflicts = new Map(this.db.conflicts);
       let conflictError = null;
       try {
-        const snapshot = await this.db.storage.readCurrentVault();
+        const snapshot = await this.db.vault.read();
         if (!snapshot) throw new Error('Saved conflicts are unavailable.');
         for (const conflict of snapshot.conflicts) conflicts.set(conflict.id, conflict);
       } catch (error) {
@@ -195,7 +195,7 @@ export class ConflictView {
       let archived = [];
       let archiveError = null;
       try {
-        archived = await this.db.storage.readResolvedConflicts();
+        archived = await this.db.vault.readResolved();
       } catch (error) {
         archiveError = error.message;
       }

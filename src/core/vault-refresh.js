@@ -30,7 +30,7 @@ export async function refreshVault(db, canAdopt, adopt) {
     )
       return { status: 'unchanged' };
   }
-  const snapshot = await db.storage.readCurrentVault();
+  const snapshot = await db.vault.read();
   if (revision !== db._mutationRevision || !clean(db, canAdopt)) return { status: 'deferred' };
   if (!snapshot?.meta || !snapshot.config) throw new Error('The saved vault could not be refreshed.');
   if (

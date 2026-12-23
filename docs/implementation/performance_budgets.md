@@ -51,6 +51,7 @@ over. CI runs it after every build on Node 22 and 24.
 | conflicts | comparison, draft recovery and resolution (Phase 1 repair) | 6,252 B | 7,168 B |
 | storageRecovery | read-only recovery reader before activation | 2,183 B | 3,072 B |
 | vaultRefresh | clean-window reconciliation and resume watcher | 2,254 B | 3,072 B |
+| records | record codec and the format update offer (added 2026-12-23) | 4,977 B | 6,144 B |
 | precache | everything offline | 220,873 B | 296,960 B (290 KiB, raised 2026-12-20) |
 
 ### Measurements
@@ -67,6 +68,8 @@ over. CI runs it after every build on Node 22 and 24.
 | 2026-10-04 | Atomic identity checkpoint, not releasable | 87,494 B (3,526 B over) | 20,288 B | 43,253 B | 253,172 B (9,460 B over) |
 | 2026-10-04 | Final Phase 1 candidate f64812d with option C; limits rebaselined to the approved caps | 92,770 B | 20.3 KiB | 42.2 KiB | 258,731 B |
 | 2026-10-18 | Feature recovery: essential CSS and invocation boundary in shell; feature JS and History presentation stay lazy; caps unchanged | 98,873 B | 19,974 B | 42,222 B | 262,719 B |
+| 2026-12-23 | Before the record model (`dfc5e91`) | 73.3 KiB | 19.0 KiB | 41.0 KiB | 296,839 B |
+| 2026-12-23 | Record model (schema v7), build target es2022, shared chunks grouped, unused SVG share image moved out of `public/`; caps unchanged | 74.7 KiB | 18.4 KiB | 37.3 KiB | 295,400 B |
 
 The session-state change adds no dependencies and does not raise any limit.
 Its build remains blocked by the existing shell/precache budgets. It separates

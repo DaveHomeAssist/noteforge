@@ -5,8 +5,11 @@
 // unknown future metadata, and raw config) and carries an integrity digest. All
 // operations in this module are pure except for the injected SHA-256 provider.
 
-import { CURRENT_SCHEMA_VERSION, runMigrations } from './migrations.js';
+import { CURRENT_SCHEMA_VERSION, RECORD_SCHEMA_VERSION, runMigrations } from './migrations.js';
 import { Note } from './note.js';
+
+// Only a schema 7 backup needs the record codec.
+const loadCodec = () => import('./record-codec.js');
 
 export const BACKUP_FORMAT = 'noteforge-portable-backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -82,10 +85,10 @@ function assertSchemaVersion(schemaVersion) {
   if (!Number.isInteger(schemaVersion)) {
     reject('INVALID_SCHEMA', 'Backup schemaVersion must be an integer.');
   }
-  if (schemaVersion > CURRENT_SCHEMA_VERSION) {
+  if (schemaVersion > RECORD_SCHEMA_VERSION) {
     reject(
       'FUTURE_SCHEMA',
-      `This backup uses schema ${schemaVersion}; this NoteForge build supports through schema ${CURRENT_SCHEMA_VERSION}.`,
+      `This backup uses schema ${schemaVersion}; this NoteForge build supports through schema ${RECORD_SCHEMA_VERSION}.`,
     );
   }
   if (schemaVersion < MIN_BACKUP_SCHEMA_VERSION) {
@@ -101,13 +104,19 @@ function assertIsoTimestamp(value, path) {
 
 function assertNote(note, index, schemaVersion) {
   const path = `notes[${index}]`;
+  // Schema 7 stores the note's text as a block record instead of `content`.
+  const stored = schemaVersion >= RECORD_SCHEMA_VERSION;
   if (!isRecord(note)) reject('INVALID_NOTE', `${path} must be an object.`);
-  for (const field of REQUIRED_NOTE_FIELDS) {
+  for (const name of REQUIRED_NOTE_FIELDS) {
+    const field = stored && name === 'content' ? 'record' : name;
     if (!Object.hasOwn(note, field)) reject('INCOMPLETE_NOTE', `${path} is missing ${field}.`);
   }
   if (typeof note.id !== 'string' || !note.id) reject('INVALID_NOTE_ID', `${path}.id must be a non-empty string.`);
   if (typeof note.title !== 'string') reject('INVALID_NOTE', `${path}.title must be a string.`);
-  if (typeof note.content !== 'string') reject('INVALID_NOTE', `${path}.content must be a string.`);
+  if (stored) {
+    if (Object.hasOwn(note, 'content') || !isRecord(note.record) || !Array.isArray(note.record.blocks))
+      reject('INVALID_NOTE', `${path}.record must be a block record.`);
+  } else if (typeof note.content !== 'string') reject('INVALID_NOTE', `${path}.content must be a string.`);
   if (!Array.isArray(note.tags) || note.tags.some((tag) => typeof tag !== 'string')) {
     reject('INVALID_NOTE', `${path}.tags must be an array of strings.`);
   }
@@ -121,7 +130,8 @@ function assertNote(note, index, schemaVersion) {
   if (note.parentId !== null && typeof note.parentId !== 'string') {
     reject('INVALID_NOTE', `${path}.parentId must be a string or null.`);
   }
-  if (schemaVersion >= 4) {
+  // Records keep aliases in the frontmatter, so a stored copy is optional.
+  if (schemaVersion >= 4 && !(stored && !Object.hasOwn(note, 'aliases'))) {
     if (!Object.hasOwn(note, 'aliases')) reject('INCOMPLETE_NOTE', `${path} is missing aliases.`);
     if (!Array.isArray(note.aliases) || note.aliases.some((alias) => typeof alias !== 'string')) {
       reject('INVALID_NOTE', `${path}.aliases must be an array of strings.`);
@@ -309,23 +319,47 @@ function notePreview(note, fields) {
   };
 }
 
+/** What a verified backup restores: its records as stored, or older notes migrated forward. */
+async function forwardState(backup) {
+  if (backup.schemaVersion === RECORD_SCHEMA_VERSION) {
+    const { checkStoredNote } = await loadCodec();
+    for (const [index, note] of backup.notes.entries()) {
+      const [problem] = await checkStoredNote(note);
+      if (problem) reject('INVALID_RESTORE_NOTE', `notes[${index}] cannot be restored. ${problem}`);
+    }
+    return { schemaVersion: backup.schemaVersion, notes: backup.notes, config: backup.config };
+  }
+  const { version, data } = runMigrations({ notes: backup.notes, config: backup.config }, backup.schemaVersion);
+  return { schemaVersion: version, notes: data.notes, config: data.config };
+}
+
 /**
  * Verify a backup and build the exact add/update/remove/config preview for a
  * full-vault restore. No caller-owned object is changed.
  */
 export async function createRestorePreview(currentState, input, options = {}) {
-  const current = detachedCanonicalCopy(currentState);
+  // Every comparison below is between notes as the app shows them. A records
+  // vault names schema 7 here and is still described by its projected notes.
+  const vaultSchema = currentState?.schemaVersion;
+  const current = detachedCanonicalCopy({
+    ...currentState,
+    schemaVersion: vaultSchema === RECORD_SCHEMA_VERSION ? CURRENT_SCHEMA_VERSION : vaultSchema,
+  });
   validateVaultState(current);
   const backup = await verifyBackup(input, options);
   // A portable backup can outlive several app schemas. Verify its original
   // bytes first, then migrate a detached restore payload forward. Never apply
   // an older schema version and accidentally downgrade the current database.
-  const migrated = runMigrations({ notes: backup.notes, config: backup.config }, backup.schemaVersion);
-  const desired = detachedCanonicalCopy({
-    schemaVersion: migrated.version,
-    notes: migrated.data.notes,
-    config: migrated.data.config,
-  });
+  const restoreState = detachedCanonicalCopy(await forwardState(backup));
+  let desired = restoreState;
+  if (restoreState.schemaVersion === RECORD_SCHEMA_VERSION) {
+    const { openNote, readSettings } = await loadCodec();
+    desired = detachedCanonicalCopy({
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      notes: restoreState.notes.map(openNote),
+      config: readSettings(restoreState.config),
+    });
+  }
   validateVaultState(desired);
   validateApplicableNotes(desired.notes);
   const currentById = new Map(current.notes.map((note) => [note.id, note]));
@@ -352,14 +386,16 @@ export async function createRestorePreview(currentState, input, options = {}) {
   }
 
   const configFields = changedFields(current.config, desired.config);
-  const schemaChanged = current.schemaVersion !== desired.schemaVersion;
+  // Restoring never moves a records vault back: an older backup is converted.
+  const after = Math.max(vaultSchema, restoreState.schemaVersion);
+  const schemaChanged = vaultSchema !== after;
   return detachedCanonicalCopy({
     schema: {
-      before: current.schemaVersion,
+      before: vaultSchema,
       backup: backup.schemaVersion,
-      after: desired.schemaVersion,
+      after,
       changed: schemaChanged,
-      migrationRequired: backup.schemaVersion !== desired.schemaVersion,
+      migrationRequired: backup.schemaVersion !== after,
     },
     notes: { added, updated, removed, unchanged },
     config: {
@@ -382,10 +418,6 @@ export async function createRestorePreview(currentState, input, options = {}) {
       configChanged: configFields.length > 0,
       schemaChanged,
     },
-    restoreState: {
-      schemaVersion: desired.schemaVersion,
-      notes: desired.notes,
-      config: desired.config,
-    },
+    restoreState,
   });
 }

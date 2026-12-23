@@ -1,5 +1,5 @@
 const KEY = 'noteforge:window-state:v1';
-const FIELDS = ['workspace', 'recentNoteIds', 'collapsed'];
+const FIELDS = ['workspace', 'recentNoteIds', 'collapsed', 'recordUpgradeLater'];
 
 /** Window navigation is recoverable session state, never shared vault authority. */
 export class WindowState {

@@ -417,6 +417,16 @@ tables → bordered/padded; `:--` → `:---`; unclosed fence gains a closer;
 `~~~` fences and indented fences become paragraphs; `<details>` with same-line
 content fragments; a `+` list becomes paragraph text.
 
+### 17.1 Record projection — `note-record.js:parseRecord` + `projectRecord`
+
+Schema v7 stores blocks instead of the string and does not use `serialize`.
+`projectRecord(parseRecord(x)) === x` for every input, including every
+`roundTrip: false` case above: a block that would not serialize to its own bytes
+keeps them in `raw`, and unusual space before it in `gap`. Block IDs are stored
+in the record and are not written into the Markdown. A date range property is an
+ISO interval, `2026-12-01/2026-12-05`. Contract:
+[record_model_v7.md](../architecture/record_model_v7.md).
+
 ## 18. Known cross-parser inconsistencies (documented, not fixed)
 
 1. Fences: `blocks.js` knows only column-0 ```` ``` ```` and closes on any ```` ``` ````-prefixed line; the index parsers accept `~~~`, 3+ markers, indentation, and require a matching closer.

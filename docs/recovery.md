@@ -51,6 +51,20 @@ a pre-restore portable safety download before atomically replacing the current v
 Keep downloaded backups somewhere independent of the browser profile and test a
 representative backup periodically with **Verify backup**.
 
+## Updating the note format
+
+NoteForge 1.5.0 can store notes as blocks and properties (schema 7). A vault with
+notes shows an offer. **Back up and update** downloads a verified JSON backup, then
+converts every note in one step. **Later** hides the offer in that window; the
+command palette keeps **Update note format**. Your text does not change, and if any
+note could not be read back exactly, nothing is converted.
+
+The notes as they were stored before stay archived in this browser, including notes
+you later delete from Trash. **Download storage archive** in the read-only recovery
+screen includes them. An older NoteForge cannot edit an updated vault; it opens the
+recovery screen instead. A schema 6 backup restores into an updated vault, and a
+schema 7 backup moves the vault it is restored into to schema 7.
+
 ## Upgrading from an earlier NoteForge
 
 The first time this version opens, it moves your notes into per-note storage

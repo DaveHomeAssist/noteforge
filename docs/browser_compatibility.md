@@ -2,7 +2,8 @@
 
 NoteForge is a local-first progressive web app. The current release candidate
 targets current evergreen desktop and mobile browsers with IndexedDB, ES modules,
-CSS custom properties, and service workers. Markdown and portable JSON backups
+CSS custom properties, and service workers. The build targets es2022, so the
+oldest versions that run it are Chrome 94, Firefox 93 and Safari 16.4. Markdown and portable JSON backups
 remain the authority when a browser-specific convenience API is unavailable.
 
 ## Verified matrix

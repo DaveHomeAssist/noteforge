@@ -3,9 +3,11 @@ name: Deploy NoteForge
 # Build + test on pull requests and every push to main. Publish the static Vite
 # build to GitHub Pages (davehomeassist.github.io/noteforge/) only after a green
 # main/manual verification run.
+# Pushing `ci/check` runs every gate in every browser without publishing, for
+# work that should be proved before it reaches main.
 on:
   push:
-    branches: [main]
+    branches: [main, ci/check]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +20,7 @@ permissions:
 # deployment is never abandoned half-way and every main commit is verified.
 concurrency:
   group: noteforge-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify-matrix:
@@ -89,7 +91,7 @@ jobs:
         run: npm run test:budget
 
       - name: Upload Pages artifact
-        if: matrix.node == 22 && github.event_name != 'pull_request'
+        if: matrix.node == 22 && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
@@ -159,7 +161,7 @@ jobs:
         run: echo "verify (node 22), verify (node 24), and visual are green for $GITHUB_SHA"
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

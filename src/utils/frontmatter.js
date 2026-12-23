@@ -21,7 +21,7 @@ export class FrontmatterError extends Error {
 }
 
 let yamlModule;
-const loadYaml = () => (yamlModule ||= import('yaml'));
+const loadYaml = () => (yamlModule ||= import('./yaml.js'));
 
 function diagnostic(error, lineCounter = null) {
   const position = Number.isFinite(error?.pos?.[0]) && lineCounter ? lineCounter.linePos(error.pos[0]) : null;

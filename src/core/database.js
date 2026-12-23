@@ -16,7 +16,8 @@ import { activeIdentityKeys } from './note-identity.js';
 import { validateLegacyVault } from './vault-source.js';
 import { storage } from './storage.js';
 import { canonicalJSON } from './vault-transactions.js';
-import { runMigrations, CURRENT_SCHEMA_VERSION } from './migrations.js';
+import { runMigrations, CURRENT_SCHEMA_VERSION, RECORD_SCHEMA_VERSION } from './migrations.js';
+import { VaultGateway } from './vault-gateway.js';
 import { isDescendant, ancestorChain } from '../utils/tree.js';
 import { normalizeTitle } from '../utils/helpers.js';
 
@@ -111,6 +112,7 @@ function settleInherited(entry, status) {
 export class Database {
   constructor({ storageBackend = storage, onNotesPersisted = null, onNotesPurged = null } = {}) {
     this.storage = storageBackend;
+    this.vault = new VaultGateway(() => this.storage); // reads and writes either stored schema
     this.notes = new Map(); // id -> Note (both live and trashed)
     // Default config is available synchronously; init() overlays the stored one.
     // No `theme` default here — a fresh install must fall through to the settings
@@ -191,7 +193,7 @@ export class Database {
   async init({ allowLegacyMigration = false } = {}) {
     let legacySnapshot = null;
     if (typeof this.storage.readCurrentVault === 'function') {
-      let snapshot = await this.storage.readCurrentVault();
+      let snapshot = await this.vault.read();
       if (snapshot) {
         this.startupSource = { format: 'noteforge-recovery-source', version: 1, backend: 'indexeddb', vault: snapshot };
         if (!snapshot.meta && (snapshot.records.length || snapshot.conflicts.length || snapshot.config))
@@ -231,7 +233,7 @@ export class Database {
           // legacy vault for recovery without acknowledging any unsafe writes.
           this.upgradeRequired = true;
         }
-        snapshot = await this.storage.readCurrentVault();
+        snapshot = await this.vault.read();
       }
       snapshot = await this.#migrateVaultSchema(snapshot);
       if (snapshot?.meta) {
@@ -348,7 +350,7 @@ export class Database {
         config: data.config,
         schemaVersion: version,
       });
-      snapshot = await this.storage.readCurrentVault();
+      snapshot = await this.vault.read();
     }
     throw new Error('The saved vault changed while its format was upgraded. Reopen to try again.');
   }
@@ -370,10 +372,10 @@ export class Database {
   }
 
   #adoptVault(snapshot) {
-    if (Number.isInteger(snapshot.meta?.schemaVersion) && snapshot.meta.schemaVersion > CURRENT_SCHEMA_VERSION)
+    if (Number.isInteger(snapshot.meta?.schemaVersion) && snapshot.meta.schemaVersion > RECORD_SCHEMA_VERSION)
       throw new Error('The saved vault uses a newer, unsupported format. Use the newer NoteForge or export it first.');
     if (
-      snapshot.meta?.schemaVersion !== CURRENT_SCHEMA_VERSION ||
+      ![CURRENT_SCHEMA_VERSION, RECORD_SCHEMA_VERSION].includes(snapshot.meta?.schemaVersion) ||
       typeof snapshot.meta.generation !== 'string' ||
       !snapshot.meta.generation ||
       !Number.isSafeInteger(snapshot.meta.sequence) ||
@@ -641,7 +643,7 @@ export class Database {
       });
     else if (key === CONFIG_KEY) mutation.config = entry.value;
     else return this.storage.save(key, entry.value);
-    const result = await this.storage.commitCurrentVault(mutation);
+    const result = await this.vault.commit(mutation, this._vaultMeta);
     if (result.status !== 'committed') {
       entry.outcome = 'conflict';
       this.conflicts.set(result.conflict.id, result.conflict);
@@ -780,7 +782,7 @@ export class Database {
   async captureLegacyChanges() {
     if (this._readOnly || !this._vaultMeta || typeof this.storage.captureLegacyChanges !== 'function')
       return { status: 'inactive', captured: 0 };
-    const result = await this.storage.captureLegacyChanges(normalizeLegacyNote);
+    const result = await this.vault.captureLegacy(normalizeLegacyNote, this._vaultMeta);
     for (const conflict of result.conflicts) {
       this.conflicts.set(conflict.id, conflict);
       try {
@@ -810,29 +812,91 @@ export class Database {
 
   async resolveConflict(preview, action) {
     const { resolveConflict } = await import('./conflict-recovery.js');
-    return resolveConflict(this, preview, action, (snapshot) => {
-      this.#adoptVault(snapshot);
-      // Keep authoritative values/versions separate from pending local drafts.
-      // A draft overlay is never evidence that its contents were committed.
-      for (const [key, entry] of this._writeQueue) {
-        if (key.startsWith('note:')) {
-          if (entry.value) this.notes.set(key.slice(5), Note.fromJSON(entry.value));
-          else this.notes.delete(key.slice(5));
-        } else if (key === CONFIG_KEY) {
-          for (const write of entry.value) {
-            if (write.remove) delete this.config[write.key];
-            else this.config = { ...this.config, [write.key]: structuredClone(write.value) };
-          }
-        }
-      }
-      this.#rebuildLinkState();
-      this._mutationRevision++;
-      this.#emit();
-    });
+    return resolveConflict(this, preview, action, (snapshot) => this.#adoptUnderDrafts(snapshot));
   }
 
-  /** A portable backup must contain one committed vault, never a mix of windows. */
+  /** Adopt committed state while this window still has unsaved drafts. */
+  #adoptUnderDrafts(snapshot) {
+    this.#adoptVault(snapshot);
+    // Keep authoritative values/versions separate from pending local drafts.
+    // A draft overlay is never evidence that its contents were committed.
+    for (const [key, entry] of this._writeQueue) {
+      if (key.startsWith('note:')) {
+        if (entry.value) this.notes.set(key.slice(5), Note.fromJSON(entry.value));
+        else this.notes.delete(key.slice(5));
+      } else if (key === CONFIG_KEY) {
+        for (const write of entry.value) {
+          if (write.remove) delete this.config[write.key];
+          else this.config = { ...this.config, [write.key]: structuredClone(write.value) };
+        }
+      }
+    }
+    this.#rebuildLinkState();
+    this._mutationRevision++;
+    this.#emit();
+  }
+
+  /** Move this vault to records (schema 7). The caller has already offered a
+   * backup. One conditional transaction converts everything or nothing, and the
+   * schema 6 vault stays archived in this browser. Edits typed meanwhile keep
+   * their place in the queue and save onto the converted notes.
+   * @returns {Promise<boolean>} false when the vault already stores records */
+  async upgradeVault() {
+    if (this.schemaVersion === RECORD_SCHEMA_VERSION) return false;
+    if (this._readOnly || !this._vaultMeta || typeof this.storage.migrateCurrentVault !== 'function')
+      throw new Error('This vault cannot be upgraded here.');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      this.onFlushDrafts?.();
+      if (!(await this.flushCurrentWrites())) throw new Error('Some changes are not saved yet. Review them first.');
+      if (this._vaultReplacing) throw new Error('Another vault operation is in progress.');
+      this._vaultReplacing = true;
+      try {
+        const before = this._vaultMeta;
+        const { status, meta } = await this.vault.upgrade(before);
+        if (status === 'committed') {
+          // The conversion gave each saved note its next version and each setting
+          // its first. Drafts queued since then move onto exactly those versions,
+          // so a save another window makes right after still conflicts.
+          for (const [key, entry] of this._writeQueue) {
+            if (entry.generation !== before.generation) continue;
+            entry.generation = meta.generation;
+            if (key.startsWith('note:')) entry.expected += this._savedNotes.has(key.slice(5)) ? 1 : 0;
+            else
+              for (const write of entry.value) write.expected = Object.hasOwn(this._configVersions, write.key) ? 1 : 0;
+          }
+          const snapshot = await this.vault.read();
+          this.#adoptUnderDrafts(snapshot);
+          return true;
+        }
+      } finally {
+        this._vaultReplacing = false;
+        if (this._writeQueue.size) void this.#flushWrites();
+      }
+      // Another window saved or upgraded first. Take its state, then decide again.
+      await this.refreshCurrentVault();
+      if (this.schemaVersion === RECORD_SCHEMA_VERSION) return false;
+    }
+    throw new Error('The vault kept changing in another window. Close other NoteForge windows and try again.');
+  }
+
+  /** The schema this vault is stored in: 6 (Markdown notes) or 7 (records). */
+  get schemaVersion() {
+    return this._vaultMeta?.schemaVersion ?? CURRENT_SCHEMA_VERSION;
+  }
+
+  /** A portable backup must contain one committed vault, never a mix of windows.
+   * It holds exactly what is stored, so a records vault backs up its block IDs. */
   async readCommittedVault() {
+    return this.#readCommitted(() => this.storage.readCurrentVault());
+  }
+
+  /** The same committed vault in the app's own note shape, for local history. */
+  async readCommittedNotes() {
+    const state = await this.#readCommitted(() => this.vault.read());
+    return { ...state, schemaVersion: Math.min(state.schemaVersion, CURRENT_SCHEMA_VERSION) };
+  }
+
+  async #readCommitted(read) {
     if (this.startupError)
       throw new Error('A portable backup cannot be verified from this source. Download recovery source instead.');
     if (this._readOnly && this.legacySnapshot) {
@@ -850,7 +914,7 @@ export class Database {
         config: structuredClone(this.config),
       };
     }
-    const snapshot = await this.storage.readCurrentVault();
+    const snapshot = await read();
     if (revision !== this._mutationRevision || this._writeQueue.size)
       throw new Error('Notes changed while preparing the backup. Try again after they save.');
     return {
@@ -874,9 +938,13 @@ export class Database {
     if (!Array.isArray(notes) || !config || typeof config !== 'object' || Array.isArray(config)) {
       throw new TypeError('A restore requires notes and configuration.');
     }
-    if (schemaVersion !== CURRENT_SCHEMA_VERSION) {
+    const records =
+      schemaVersion === RECORD_SCHEMA_VERSION && this._vaultMeta ? { notes, config, schemaVersion } : null;
+    if (schemaVersion !== CURRENT_SCHEMA_VERSION && !records) {
       throw new TypeError(`Cannot restore schema ${schemaVersion}; expected schema ${CURRENT_SCHEMA_VERSION}.`);
     }
+    // Stored records replace the vault as they are; the app reads them back as notes.
+    if (records) ({ notes, config } = await this.vault.open(records));
     const hydrated = notes.map((note) => Note.fromJSON(note));
     const normalized = hydrated.map((note) => note.toJSON());
     const changedByModel = normalized.some((note, index) => !jsonEquivalent(note, notes[index]));
@@ -896,7 +964,7 @@ export class Database {
       this.#reportPersistError(NOTES_KEY);
       return false;
     }
-    if (this._vaultMeta) return this.#replaceVersionedVault(rawNotes, rawConfig, rejectStale);
+    if (this._vaultMeta) return this.#replaceVersionedVault(rawNotes, rawConfig, rejectStale, records);
     let saved = false;
     const persistenceAt = new Date().toISOString();
     this._vaultReplacing = true;
@@ -954,17 +1022,20 @@ export class Database {
     return true;
   }
 
-  async #replaceVersionedVault(notes, config, rejectStale) {
+  async #replaceVersionedVault(notes, config, rejectStale, records) {
     const before = new Map(this.#rawNotes().map((note) => [note.id, note.toJSON()]));
     const timestamp = new Date().toISOString();
     this._vaultReplacing = true;
     try {
-      const result = await this.storage.commitCurrentVault({
-        generation: this._vaultMeta.generation,
-        sequence: this._vaultMeta.sequence,
-        timestamp,
-        replacement: { notes, config, schemaVersion: CURRENT_SCHEMA_VERSION },
-      });
+      const result = await this.vault.commit(
+        {
+          generation: this._vaultMeta.generation,
+          sequence: this._vaultMeta.sequence,
+          timestamp,
+          replacement: records ?? { notes, config, schemaVersion: CURRENT_SCHEMA_VERSION },
+        },
+        this._vaultMeta,
+      );
       if (result.status !== 'committed') {
         // The restore source stays with the caller; a stale replacement is not a draft.
         if (rejectStale) throw stalePlan();
@@ -1111,6 +1182,16 @@ export class Database {
     return candidates;
   }
 
+  /** Rebuild every derived link from the notes: titles, edges and mentions.
+   * @returns {Promise<{edges:number, corrected:number}>} */
+  async rebuildLinks() {
+    const index = await this.initializeKnowledgeIndex();
+    this.#rebuildResolutionIndexes();
+    const result = index.repair();
+    this.#emit([]);
+    return result;
+  }
+
   /** Load the rebuildable contextual-link index after the first usable note. */
   async initializeKnowledgeIndex() {
     if (this._knowledgeIndex) return this._knowledgeIndex;
@@ -1221,6 +1302,7 @@ export class Database {
       if (isDescendant(candidates, id, next)) return false; // would create a cycle
     }
     note.parentId = next; // structural change only — don't touch updatedAt
+    this._knowledgeIndex?.edges.refresh(note);
     this.#persist([], [], [id]);
     this.#emit([id]);
     return true;
@@ -1481,7 +1563,7 @@ export class Database {
             value: note.toJSON(),
           })),
         };
-        const result = await this.storage.commitCurrentVault(mutation);
+        const result = await this.vault.commit(mutation, this._vaultMeta);
         if (result.status !== 'committed')
           throw stalePlan('Notes changed after this preview. Review an updated plan before applying it.');
         // Flush against the original versions before acknowledging this batch.

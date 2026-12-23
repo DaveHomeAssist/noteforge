@@ -1,6 +1,6 @@
 {
   "$comment": "Per-file tsc --checkJs error ceiling; lower it with `npm run typecheck -- --update`, never raise it by hand.",
-  "total": 47,
+  "total": 46,
   "files": {
     "src/core/capture-service.js": 1,
     "src/core/database.js": 10,
@@ -10,7 +10,6 @@
     "src/core/task-service.js": 1,
     "src/utils/helpers.js": 2,
     "src/utils/local-date.js": 1,
-    "src/utils/markdown.js": 1,
     "src/utils/navigation.js": 5,
     "src/utils/search-query.js": 2,
     "src/utils/tree.js": 8,

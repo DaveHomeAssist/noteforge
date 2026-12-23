@@ -14,7 +14,7 @@ export async function previewConflict(db, id) {
   await db.flushCurrentWrites();
   const revision = db._mutationRevision;
   const localNotes = new Map([...db.notes].map(([id, note]) => [id, JSON.stringify(note.toJSON())]));
-  const snapshot = await db.storage.readCurrentVault();
+  const snapshot = await db.vault.read();
   if (revision !== db._mutationRevision) throw stale();
   const conflict = snapshot.conflicts.find((item) => item.id === id);
   if (!conflict) throw new Error('This conflict has already been resolved.');
@@ -162,7 +162,7 @@ export async function resolveConflict(db, shown, action, adopt) {
       [...beforeNotes].some(([id, raw]) => JSON.stringify(db.notes.get(id)?.toJSON()) !== raw)
     )
       throw stale();
-    const result = await db.storage.commitCurrentVault(mutation);
+    const result = await db.vault.commit(mutation, snapshot.meta);
     if (result.status !== 'committed') throw stale();
     db.onFlushDrafts?.();
     previews.delete(shown);

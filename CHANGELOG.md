@@ -7,6 +7,26 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+### Added
+- Notes can be stored as blocks with permanent IDs and typed properties
+  (schema v7). The Markdown of every note stays byte for byte the same. A new
+  vault starts this way. An existing vault shows an offer: "Back up and update"
+  downloads a verified backup first, then converts every note or none.
+  ([Record model](docs/architecture/record_model_v7.md))
+- "Rebuild links and backlinks" in the command palette rereads every note and
+  says how many links were out of date.
+- Collections gained List, Gallery, Calendar and Timeline views, column resize
+  and reorder in tables, and moving board cards by drag or Alt+Left and
+  Alt+Right. These went live on 2026-12-22.
+
+### Changed
+- Portable backups of an updated vault keep block IDs. Backups from earlier
+  versions still restore.
+- The build needs Chrome 94, Firefox 93 or Safari 16.4.
+- An older NoteForge opens an updated vault in its read-only recovery screen.
+
 ## [1.4.0] - 2026-12-20
 
 ### Added

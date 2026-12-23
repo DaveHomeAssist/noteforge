@@ -3,6 +3,7 @@
 // graph/editor view switch, Trash, and JSON export/import.
 
 import { Database } from '../core/database.js';
+import { RECORD_SCHEMA_VERSION } from '../core/migrations.js';
 import { storage } from '../core/storage.js';
 import { Editor } from '../components/editor.js';
 import { NoteList } from '../components/note-list.js';
@@ -267,6 +268,8 @@ class App {
     // merely sits in the Trash (otherwise a reload of an all-deleted vault would
     // silently re-inject the sample notes alongside the user's trashed ones).
     if (this.db.notes.size === 0) {
+      // An empty vault has nothing to convert, so it starts on records.
+      await this.db.upgradeVault().catch((error) => console.warn('[app] vault stays on schema 6:', error));
       await this.#seed();
     } else {
       this.noteList.render();
@@ -281,6 +284,22 @@ class App {
     }
     if (this.db.conflicts.size) this.#showStorageError();
     if (this.db.upgradedLegacyVault) this.#showUpgradeNotice();
+    else if (!this.windowState.get('recordUpgradeLater')) this.offerRecordUpgrade();
+  }
+
+  /** Offer to move an older vault to records. Drafts under review come first. */
+  offerRecordUpgrade() {
+    if (this.db.schemaVersion >= RECORD_SCHEMA_VERSION || this.db.conflicts.size) return;
+    this.recordUpgrade?.close();
+    void import('./record-upgrade.js')
+      .then(({ offerRecordUpgrade }) => {
+        this.recordUpgrade = offerRecordUpgrade({
+          db: this.db,
+          ensureRecovery: () => this.#ensureRecovery(),
+          onLater: () => this.windowState.set({ recordUpgradeLater: true }),
+        });
+      })
+      .catch((error) => console.warn('[app] format update unavailable:', error));
   }
 
   // --- note selection -----------------------------------------------------

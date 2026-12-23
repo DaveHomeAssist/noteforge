@@ -12,6 +12,12 @@
 
 export const CURRENT_SCHEMA_VERSION = 6;
 
+// Schema 7 keeps the app's note shape and changes how it is stored: records
+// instead of Markdown strings (docs/architecture/record_model_v7.md). It is
+// reached from schema 6 through VaultGateway.upgrade(), with a backup first,
+// never as a step of runMigrations().
+export const RECORD_SCHEMA_VERSION = 7;
+
 const MIGRATIONS = {
   // v0 -> v1: introduce soft-delete. Every note gains an explicit `deletedAt`
   // (null = live). Older exports simply lacked the field.

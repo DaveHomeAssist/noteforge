@@ -14,6 +14,7 @@
 // IndexedDB and orphan every existing user's notes. The display name is cosmetic;
 // the storage identity must stay stable.
 import {
+  NOTE_PREFIX,
   readVault,
   readVaultHead,
   initializeVault,
@@ -354,6 +355,16 @@ export const storage = {
     return readVault(db, STORE);
   },
 
+  /** Stored versions of a few notes, as `[id, record]` like a snapshot's records. */
+  async readCurrentNotes(ids) {
+    const db = await requireDB();
+    const values = await idbLoadMany(
+      db,
+      ids.map((id) => NOTE_PREFIX + id),
+    );
+    return ids.map((id, index) => [id, values[index]]);
+  },
+
   async readCurrentVaultHead() {
     const db = await requireDB();
     return readVaultHead(db, STORE);
@@ -376,7 +387,7 @@ export const storage = {
 
   /** Capture legacy saves made since the last capture as review items.
    * A read-only comparison skips the write transaction while nothing changed. */
-  async captureLegacyChanges(normalize) {
+  async captureLegacyChanges(normalize, open) {
     const db = await requireDB();
     if (legacySeen !== null) {
       const values = await idbLoadMany(db, LEGACY_KEYS);
@@ -386,7 +397,7 @@ export const storage = {
       if (JSON.stringify([indexed, storage.readLegacyLocal()]) === legacySeen)
         return { status: 'unchanged', conflicts: [] };
     }
-    const result = await captureLegacy(db, STORE, legacyRawState, normalize, new Date().toISOString());
+    const result = await captureLegacy(db, STORE, legacyRawState, normalize, new Date().toISOString(), open);
     legacySeen = result.seen;
     return result;
   },

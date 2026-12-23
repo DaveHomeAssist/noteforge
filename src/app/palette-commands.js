@@ -4,6 +4,7 @@
 // methods and state, plus one bound function for each private action a command runs
 // (see App#paletteContext in ./main.js).
 
+import { RECORD_SCHEMA_VERSION } from '../core/migrations.js';
 import { TEMPLATES } from './templates.js';
 
 /** Live command set for the palette (recomputed each keystroke → reflects state). */
@@ -146,6 +147,32 @@ export function buildCommands(ctx) {
       icon: 'link',
       run: () => ctx.showLinkReport(),
     },
+    {
+      id: 'rebuild-links',
+      title: 'Rebuild links and backlinks',
+      hint: 'Reread every note',
+      icon: 'rotate-ccw',
+      run: async () => {
+        const [{ edges, corrected }, { toast }] = await Promise.all([
+          app.db.rebuildLinks(),
+          import('../ui/dialogs.js'),
+        ]);
+        toast(`Rebuilt ${edges} links. ${corrected ? `${corrected} corrected.` : 'Nothing was out of date.'}`, {
+          tone: 'success',
+        });
+      },
+    },
+    ...(app.db.schemaVersion < RECORD_SCHEMA_VERSION
+      ? [
+          {
+            id: 'record-upgrade',
+            title: 'Update note format',
+            hint: 'Backup first',
+            icon: 'life-buoy',
+            run: () => app.offerRecordUpgrade(),
+          },
+        ]
+      : []),
     {
       id: 'collections',
       title: 'Open collections',

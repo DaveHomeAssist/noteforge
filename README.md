@@ -221,6 +221,11 @@ leading YAML `aliases`. Valid notes migrate without body changes; malformed YAML
 is left byte-for-byte intact and reported for repair. Compatibility alias metadata
 remains synchronized while older backups migrate through the same chain.
 
+Schema version 7 stores each note as blocks with permanent IDs and typed
+properties. Its Markdown reads back byte for byte. New vaults start on it; an
+existing vault moves only when you accept the offer, after a backup downloads.
+See the [record model](docs/architecture/record_model_v7.md).
+
 Revision history and rolling snapshots use namespaced keys in the same unchanged
 `my-notes-app` IndexedDB database and share content-addressed blobs. They are
 browser-local recovery aids, not independent backups. If IndexedDB is unavailable,

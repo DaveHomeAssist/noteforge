@@ -213,9 +213,10 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   build: {
     outDir: 'dist',
-    target: 'es2020',
+    target: 'es2022',
     // No inline modulepreload polyfill, so the production CSP stays at
-    // `script-src 'self'` plus one hash (no 'unsafe-inline'). es2020 targets support it.
+    // `script-src 'self'` plus one hash (no 'unsafe-inline'). es2022 browsers support
+    // it, and keep private class members native, which saves about 5 KiB offline.
     modulePreload: { polyfill: false },
     // Rolldown (Vite 8) otherwise inlines its small namespace-export helper into
     // the first chunk that needs it, which was the lazy YAML parser, so every
@@ -229,6 +230,16 @@ export default defineConfig(({ command, isPreview }) => ({
           groups: [
             { name: 'rolldown-runtime', test: /rolldown\/runtime/, priority: 10 },
             { name: 'yaml-vendor', test: /node_modules[\\/]yaml[\\/]/ },
+            // Small shared modules, grouped by who loads them together: always at
+            // first paint, right after it, with any dialog, and with any date view.
+            // Fewer chunks compress better and cost fewer requests.
+            { name: 'notes', test: /src[\\/]utils[\\/](frontmatter|link-analysis)\.js/ },
+            { name: 'modal', test: /src[\\/]components[\\/](modal|main-view)\.js/ },
+            { name: 'dates', test: /src[\\/]utils[\\/](tasks|local-date)\.js/ },
+            {
+              name: 'shared',
+              test: /src[\\/](utils[\\/](helpers|frontmatter-boundary|wikilinks)|core[\\/]note-derived-index)|preload-helper/,
+            },
           ],
         },
       },
