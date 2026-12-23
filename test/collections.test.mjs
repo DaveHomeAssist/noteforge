@@ -42,6 +42,7 @@ import {
   notionLinksToWikilinks,
   parseCsv,
   parseNotionDate,
+  parseNotionRange,
   splitNotionPage,
 } from '../src/utils/notion-import.js';
 
@@ -600,6 +601,9 @@ test('Notion dates parse ISO, long month and slash forms (range start)', () => {
   assert.equal(parseNotionDate('December 3, 2026 → December 5, 2026'), '2026-12-03');
   assert.equal(parseNotionDate('2026/01/09'), '2026-01-09');
   assert.equal(parseNotionDate('Someday'), null);
+  assert.equal(parseNotionRange('December 3, 2026 → December 5, 2026'), '2026-12-03/2026-12-05');
+  assert.equal(parseNotionRange('December 3, 2026'), '2026-12-03');
+  assert.equal(parseNotionRange('Someday'), null);
 });
 
 const GROKBOTS_CSV = [

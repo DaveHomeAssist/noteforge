@@ -7,6 +7,40 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
+### Added
+- A Collections section in the sidebar with a New button, "New collection" in the
+  menu and the command palette, and Collection in the slash menu.
+- Every view can group its rows, fold groups, hide properties, and start new rows
+  from a template. Saved views keep all of it.
+- Relations with a picker, relations that point back, 22 kinds of rollup, and
+  formulas. They update by themselves and are never stored. The formula language
+  cannot run code. ([Format and function list](docs/spec/collections.md))
+- Properties can be added, renamed, retyped, reordered and removed from the view.
+  Renaming one also updates the formulas, filters and views that use it.
+- Filters with any-of and all-of groups, comparisons, relative dates such as
+  "next 7 days", and formulas.
+- Structure Health lists rows without properties, values that do not fit, links to
+  missing notes, repeated IDs and notes without a parent. One press fixes one or
+  all, with Undo.
+- A chart block draws bars or a line from a collection view and stays current.
+- Manual sort: drag a note between two others, or press Alt+Shift+Up or Down.
+- Import and export of Obsidian Bases (.base) files.
+
+### Changed
+- Notion import keeps both ends of a date range.
+- The Daily, palette, history and workspace dialogs download as one file per group,
+  which saves about 9 KiB offline. The offline limit rose from 290 KiB to 312 KiB
+  to hold Collections.
+- A view keeps its scroll position when a row changes.
+
+### Fixed
+- Renaming a note now also updates relations to it in other notes' properties.
+- A relation to a title with quotation marks in it now finds its note.
+- Board, list and gallery views of 500 pages with computed properties open in
+  under 100 ms.
+
 ## [1.5.0] - 2026-12-23
 
 ### Added

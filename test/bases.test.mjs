@@ -110,6 +110,7 @@ async function gear() {
 test('a .base file NoteForge wrote comes back with nothing lost', async () => {
   const { db, home } = await gear();
   const file = await exportBase(db, home.id);
+  assert.match(file.warnings.join('\n'), /is a board, which Obsidian shows as a table/);
   assert.equal(file.name, 'Gear "A".base');
   assert.match(file.text, /file\.inFolder\("Gear \\?"A/);
   assert.match(file.text, /note\["Unit price"\] \* note\.Count/);

@@ -59,19 +59,19 @@ Probe caveat: in a first run the relation URLs were percent-encoded (`Cerwin-Veg
 
 ## 2. Parity scorecard
 
-Status key: **Pass** = works on `main` with test evidence. **Partial** = some of the workflow works, with a named gap. **Fail** = not present on `main`.
+Updated 2026-12-23 for release 1.6.0. Status key: **Pass** = works on `main` with test evidence. **Partial** = some of the workflow works, with a named gap. **Fail** = not present on `main`.
 
 | # | Workflow | Status | Evidence on `main` | Gap | Lands in |
 |---|---|---|---|---|---|
-| 1 | Schema properties: wide 72-property schema | **Partial** | `collection parent stores schema...` asserts 71 non-title columns; relation/rollup/formula slots, status groups, `notion_type` for person/place/created/edited kept | Types are a frontmatter convention, not typed property records; person/place kept as text; no email/files/phone types; schema edits have no UI beyond import | Q-014 (Phase 2 typed properties) |
+| 1 | Schema properties: wide 72-property schema | **Pass** | `test/collections.test.mjs`, `test/collection-engine.test.mjs` and the property editor; twenty property types in the editor or kept from import | Place stays text; CSV import infers types (row 11) | done |
 | 2 | Table view | **Pass** | Sprint 1 table; `collections-table.spec.mjs` | none for basic table | done |
 | 3 | Board view | **Pass** | `DB \| Grokbots: ... By Lifecycle board`; Q-006 lanes test | Board grouping choice is per view (`view_group`) | done |
 | 4 | List view | **Pass** | `collections-views.spec.mjs` List rows | none | Q-007 done |
 | 5 | Gallery view (cover and properties) | **Partial** | `collections-views.spec.mjs` checks cover from the note banner and cards | Cover comes from the note banner only; no files/cover property | Q-008 / Q-014 |
 | 6 | Calendar view (any date property) | **Pass** | `collections-views.spec.mjs` month navigation and unscheduled count; `view_date` | none | Q-007 done |
-| 7 | Timeline view (date range) | **Partial** | `collections-views.spec.mjs` Timeline rows; `timelineLayout` spans `view_date` to `view_date_end` | Needs two date properties; a single Notion date property holding a start -> end range is not modelled, and import keeps only the range start (`parseNotionDate`: `December 1, 2026 → December 5, 2026` becomes `2026-12-01`) | Q-014 (date range type) |
+| 7 | Timeline view (date range) | **Pass** | `collections-views.spec.mjs` Timeline rows; `date-range` properties; import keeps both ends (`parseNotionRange`, `test/equipment-roundtrip.test.mjs`) | none | Q-016 done |
 | 8 | Six-view switching under 100 ms on 500 rows | **Pass** | `collections views: switching between all six views on 500 rows stays under 100 ms` (30-89 ms) | none | Q-007 done |
-| 9 | Filters | **Partial** | `filters: equals (any-of), not_equals, contains, not_empty, empty` | Filters combine with AND only (no OR groups); no before/after, greater/less, or relative-date operators; no nested groups | later Phase 3 |
+| 9 | Filters | **Pass** | `test/collections.test.mjs`: any and all groups, comparisons, `within`, relative dates, formula filters; `test/e2e/collections-depth.spec.mjs` saves an any-of group | none | Q-016 done |
 | 10 | Sorts | **Pass** | same test: asc/desc, blanks last, numeric and checkbox ordering | none for single/multi sort | done |
 | 11 | Local Notion CSV import | **Partial** | `CSV parser handles BOM...`, `importer infers schema types`, `import creates a collection + rows...`, wide Projects & Software CSV test; equipment probe above | Types are inferred, so CSV loses Notion's declared types: rollups/formulas arrive as text or number, status arrives as select unless the header is "Status", single-valued relations can fall back to select (probe caveat), comma lists such as Aliases stay text; date ranges lose the end | later Phase 3 / Q-014 |
 | 12 | Local Notion Markdown import (page bodies) | **Partial** | `mention and Notion link rewriting to [[wikilinks]]...`; import test matches `.md` pages by 32-hex id then title, warns on unmatched pages | Only `.md`/`.markdown` pages are read (`files.filter` on md); Notion HTML exports are ignored; the repeated `Key: value` property block under the title is dropped | later Phase 3 |
@@ -81,38 +81,33 @@ Status key: **Pass** = works on `main` with test evidence. **Partial** = some of
 | 16 | Virtualized large tables | **Pass** | `virtualization window math`; `500-row collection: filters, sorts and a saved view stay correct at scale` | none | Q-005 done |
 | 17 | Board drag between groups | **Pass** | `Q-006 board lanes...`; `collections-board.spec.mjs` drag and Alt+Left/Right | none | Q-006 done |
 | 18 | Saved views as notes | **Pass** | `saved views round-trip filters, sorts, grouping, visible columns`; views e2e saves and reloads a Timeline view | Views are child notes of the collection; fenced `nf-view` blocks inside any page are not supported | later Phase 3 |
-| 19 | Groups (group Table/List/Gallery by a property) | **Fail** | Grouping exists only as Board lanes (`groupRows`) | Table/List/Gallery grouping, collapsed groups | Q-008 |
-| 20 | Hidden properties | **Partial** | `view_columns` lists visible columns, so unlisted columns are hidden in that view | No dedicated hide/show control or per-view property order outside Table | Q-008 |
-| 21 | Per-view / collection templates | **Partial** | `collection_defaults` applied to new rows (`new row is a child note with collection defaults`) | No named templates per collection or per view | Q-008 |
-| 22 | Relations across collections | **Partial** | Relation cells stored as `[[Target]]` wikilinks plus `notion_relations` ids; equipment probe 612/612 resolve by title | No relation picker, no target-collection enforcement, no back-relation, no lookup by stable id; title renames rely on wikilink rename handling | Q-009 (and Q-014 edge index) |
-| 23 | Rollups | **Fail** | Rollup columns declare relation/aggregation and show the last imported value read-only | Not computed, not updated | Q-009 |
-| 24 | Formulas | **Fail** | Formula columns keep `notion:<name>` and show the imported value read-only | No expression language | Q-009 |
-| 25 | Structure Health | **Fail** | none | untyped notes, type mismatches, dangling links, duplicate IDs, orphans | Q-010 |
-| 26 | Chart block; manual sibling order | **Fail** | none | not started | Q-011 |
-| 27 | ID preservation | **Partial** | Import keeps `notion_id` per row and relation target ids; re-import matches by `notion_id` then title and keeps the NoteForge note id (probe); backup keeps note ids | Equipment IDs live as plain properties with no uniqueness check; Markdown folder export writes no `noteforge_id` (0 of 4 files in probe) so identity depends on the local export mapping; block IDs are Phase 2 | Q-014 |
+| 19 | Groups (group Table/List/Gallery by a property) | **Pass** | `test/e2e/collections-depth.spec.mjs`: table grouped and folded, saved and reloaded; every view type draws groups | none | Q-008 done |
+| 20 | Hidden properties | **Pass** | Properties menu, `view_hidden`; `test/e2e/collections-depth.spec.mjs` | none | Q-008 done |
+| 21 | Per-view / collection templates | **Pass** | `noteforge_template` child notes and `view_template`; `test/e2e/collections-depth.spec.mjs` creates a row from the view's template | none | Q-008 done |
+| 22 | Relations across collections | **Pass** | Picker, target collection, relations that point back, rename keeps them: `test/collection-engine.test.mjs`, `test/e2e/collections-depth.spec.mjs` | Links resolve by title, as everywhere in NoteForge; Notion ids stay in `notion_relations` | Q-009 done |
+| 23 | Rollups | **Pass** | 22 aggregations, updated from the edge index: `test/collection-engine.test.mjs`, `test/e2e/collections-depth.spec.mjs` | none | Q-009 done |
+| 24 | Formulas | **Pass** | `test/formula.test.mjs`: parsed and walked, no `eval`; Notion formulas are not translated and keep their imported value until one is written | none | Q-009 done |
+| 25 | Structure Health | **Pass** | `test/structure-health.test.mjs`; `test/e2e/collections-depth.spec.mjs` fixes and undoes | none | Q-010 done |
+| 26 | Chart block; manual sibling order | **Pass** | `test/note-order.test.mjs`; `test/e2e/collections-depth.spec.mjs` draws a live chart and reorders by drag and keyboard | none | Q-011 done |
+| 27 | ID preservation | **Partial** | Import keeps `notion_id` per row and relation target ids; re-import matches by `notion_id` then title and keeps the NoteForge note id (probe); backup keeps note ids | Equipment IDs live as plain properties; Structure Health finds repeated ones; Markdown folder export writes no `noteforge_id` (0 of 4 files in probe) so identity depends on the local export mapping; block IDs are Phase 2 | Q-014 |
 | 28 | Sources / links | **Partial** | `notion_source` records the CSV or Markdown file; URL columns validated as http(s); body links to Notion pages become wikilinks | No source/derived marker per field, no evidence scope (ECP-1.0 wants claim vs observation kept apart); source records are ordinary rows | Q-014 (source vs derived) |
-| 29 | Portable backup and restore | **Pass** | Equipment probe: backup verified, restored into an empty vault, 232/232 notes identical including parent links; `test/backup.test.mjs` covers the backup boundary | No collection-specific backup test is checked in | done (add a checked-in collection round-trip test later) |
+| 29 | Portable backup and restore | **Pass** | Equipment probe: backup verified, restored into an empty vault, 232/232 notes identical including parent links; `test/backup.test.mjs` covers the backup boundary | none; `test/equipment-roundtrip.test.mjs` is the checked-in round trip | done |
 | 30 | Markdown folder export and re-import | **Partial** | `exportVaultToDir` writes each note's content (frontmatter included) as `<title>.md` | Flat export: parent/child structure is not written, and no `noteforge_id`, so collection membership and identity are not portable through the folder export alone | Q-014 |
 | 31 | Unknown-field preservation (ECP-1.0) | **Pass** | Probe: a property outside the schema survived re-import unchanged | none observed | done |
 | 32 | Unknown / reported / inferred kept distinct (ECP-1.0) | **Partial** | `Confidence` imports as a select with its values (Documented, Reported, ...) | Nothing stops an edit or import from strengthening a value; no per-field evidence | later |
 
 ### Totals
 
-- 32 rows: **14 Pass, 13 Partial, 5 Fail**.
+- 32 rows: **25 Pass, 7 Partial, 0 Fail** on 2026-12-23 (14, 13 and 5 on 2026-12-22).
 
-## 3. What already passes, what is queued, what waits on Phase 2
+## 3. What is still partial
 
-**Already passes on `main` (Collections Sprint 1 plus Q-005, Q-006, Q-007):** Table, Board, List, Calendar; six-view switching under 100 ms; sorts; inline cell editing; column resize and reorder; virtualized tables; board drag with keyboard alternative; saved views as notes; portable backup/restore of collections; unknown-field preservation on re-import.
+- Gallery covers come only from the note banner (row 5).
+- CSV import infers types instead of reading Notion's own, and HTML exports are not read (rows 11, 12).
+- The folder export writes neither parents nor `noteforge_id`, so membership and identity need a backup or JSON export (rows 27, 30).
+- Sources and evidence levels are ordinary values, with nothing that stops an edit from strengthening one (rows 28, 32).
 
-**Maps to held Q-008 to Q-011** (held pending Dave's precache budget decision; `precache` is 296,839 / 296,960 B):
-- Q-008: groups in every view (row 19), hidden properties control (row 20), per-view templates (row 21), gallery property display.
-- Q-009: relations across collections with a picker and back-relations (row 22), computed rollups (row 23), sandboxed formulas (row 24).
-- Q-010: Structure Health, including duplicate equipment IDs (row 25).
-- Q-011: chart block and manual sibling order (row 26).
-
-**Depends on Phase 2, schema v7 (Q-014, parked):** typed property records including date range, person, files (rows 1, 7); stable block IDs and per-note keys; one edge index for relations and links; source vs derived visibility (row 28); ID-preserving portable export (rows 27, 30).
-
-**Not yet queued:** OR filter groups and comparison operators (row 9), declared-type Notion import instead of inference, HTML export import (rows 11, 12), ECP-1.0 evidence handling (row 32).
+None of these is queued yet.
 
 ## 4. Reproducing the equipment probe
 

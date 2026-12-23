@@ -126,6 +126,10 @@ number; timestamps and `YYYY-MM-DD` stay strings; anchors/aliases expand;
 
 - `aliases`: must be a string array (`frontmatter.js:aliasesFromProperties`);
   since schema v6 it is the canonical alias source (`src/app/phase5.js`).
+- `noteforge_collection`, `collection_schema`, `collection_defaults`, `noteforge_view`,
+  `view_*`, `noteforge_template`: Collections ([collections.md](collections.md) §1 to §5).
+- `noteforge_order`: a number that places the note among its siblings under the Manual
+  sort ([collections.md](collections.md) §8).
 - `noteforge_id`: external file identity for folder reconciliation
   (`src/utils/vault-import.js`); immutable via the editor —
   `setFrontmatterProperty`/`removeFrontmatterProperty` throw `immutable_property`.
@@ -330,6 +334,8 @@ Example: ```` ```js\nconst x = 1;\n``` ```` → `{ type: "code", text: "const x 
 
 - Body is verbatim; `lang` is the trimmed info string. An unclosed fence runs to
   EOF and gains a closing fence on serialize (corpus `fence-unclosed`).
+- `lang: "nf-chart"` is a chart drawn from a Collection view
+  ([collections.md](collections.md) §7). It parses and serializes like any other fence.
 - Quirks (corpus `fence-quirks`): a closer may carry text (```` ```js ```` closes);
   four backticks are read as `lang: "`"`; indented fences and `~~~` fences are
   paragraphs in the block model. The derived-index parsers (`wikilinks.js`,

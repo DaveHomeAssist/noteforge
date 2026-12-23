@@ -27,7 +27,10 @@ const CSV = {
     `Cable,0042,2,,,,,${id(3)}`,
   ].join('\n'),
   Racks: ['Name,Location,notion_id', `FOH rack,House,${id(11)}`, `Dock rack,,${id(12)}`].join('\n'),
-  Shows: ['Name,Uses,notion_id', `Frozen,"${link('Mixer', 1)}, ${link('Projector', 2)}",${id(21)}`].join('\n'),
+  Shows: [
+    'Name,Uses,Run,notion_id',
+    `Frozen,"${link('Mixer', 1)}, ${link('Projector', 2)}","November 1, 2026 → November 17, 2026",${id(21)}`,
+  ].join('\n'),
 };
 
 async function warehouse() {
@@ -88,6 +91,8 @@ test('imported equipment keeps IDs, relations and unknown values, and needs no r
     all.Projector.notion_relations.Rack.map((r) => r.notion_id),
     [id(11), id(12)],
   );
+  const [show] = (await facts(db)).Shows.rows;
+  assert.equal(show[1].Run, '2026-11-01/2026-11-17', 'both ends of a date range are kept');
   assert.deepEqual(await inspectStructure(db), []);
 });
 

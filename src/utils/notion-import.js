@@ -96,6 +96,14 @@ export function parseNotionDate(raw) {
   return m ? iso(m[3], m[1], m[2]) : null;
 }
 
+/** Notion date text that may be a range -> `2026-12-01/2026-12-05`, or one day, or null. */
+export function parseNotionRange(raw) {
+  const [start, end] = String(raw ?? '')
+    .split(/\s+(?:→|->)\s+/)
+    .map(parseNotionDate);
+  return start && end && end > start ? start + '/' + end : start;
+}
+
 const CHECKED = /^(yes|true|checked|__yes__)$/i;
 const isCheckboxText = (v) => CHECKED.test(v) || /^(no|false|unchecked|__no__)$/i.test(v);
 const NUMBER_RE = /^-?\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d+)?%?$/;
@@ -158,7 +166,8 @@ export function inferSchema(headers, records, { titleColumn = null } = {}) {
       });
     } else if (all(isCheckboxText) && distinct.size <= 2 && !all((v) => NUMBER_RE.test(v))) column.type = 'boolean';
     else if (all((v) => NUMBER_RE.test(v))) column.type = 'number';
-    else if (all(parseNotionDate)) column.type = 'date';
+    else if (all(parseNotionDate))
+      column.type = values.some((v) => parseNotionRange(v)?.includes('/')) ? 'date-range' : 'date';
     else if (all(isSafeHttpUrl)) column.type = 'url';
     else if (
       all((v) => parseRelationCell(v)) &&
@@ -198,6 +207,7 @@ export function cellFromCsv(column, raw, relations = null) {
     return Number.isFinite(n) ? n : v;
   }
   if (column.type === 'date') return parseNotionDate(v) || v;
+  if (column.type === 'date-range') return parseNotionRange(v) || v;
   if (column.type === 'multi-select') return splitList(v);
   if (column.type === 'relation') {
     const items = parseRelationCell(v) || splitList(v).map((title) => ({ title, id: null }));

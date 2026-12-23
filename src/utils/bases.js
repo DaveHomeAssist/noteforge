@@ -126,6 +126,7 @@ function writeView(view, collection, warn) {
   const names = collection.schema.map((c) => c.name);
   const order = view.columns?.length ? view.columns.filter((n) => n !== TITLE_COLUMN) : names;
   const hidden = view.hidden || [];
+  if (!TYPES[view.type]) warn('“' + view.title + '” is a ' + view.type + ', which Obsidian shows as a table.');
   const filters = view.filters.map((f) => writeFilter(f, collection, warn)).filter(Boolean);
   return compact({
     type: TYPES[view.type] || 'table',
