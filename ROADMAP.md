@@ -2,21 +2,28 @@
 
 Owner: Dave Robertson
 Last updated: 2026-12-23
-Baseline: main at `7d521c8`, app version 1.4.0
+Baseline: `7be859f`
+App version: 1.4.0
 Numbering: Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags
 Scope and requirements: [NoteForge 2 phased plan](docs/roadmap/NOTEFORGE_2_ROADMAP.md)
 Claimable work: [QUEUE.md](QUEUE.md)
 Earlier program: [shipped history](docs/roadmap/SHIPPED_HISTORY.md)
 
+<!-- After editing this file run: python3 -I tools/roadmap/scripts/embed.py (rebuilds docs/roadmap/index.html and roadmap.json). -->
+
 ## Vision
 
-NoteForge 2 joins Notion's block model, Obsidian's ownership and Linear's polish in one local-first workspace. The confirmed long term target (Dave, 2026-10-17) is to support the database workflows he depends on in Notion today, without giving up local ownership, Markdown portability or recovery.
+Notion's block model, Obsidian's ownership and Linear's polish in one local-first workspace.
+
+The confirmed long term target (Dave, 2026-10-17) is to support the database workflows he depends on in Notion today, without giving up local ownership, Markdown portability or recovery.
 
 ### Facts
 
-- Live app: [systembydave.com/noteforge](https://systembydave.com/noteforge/), with a [GitHub Pages mirror](https://davehomeassist.github.io/noteforge/).
-- Notion parity: 14 of 32 workflows pass, 13 are partial and 5 fail in the [parity checklist](docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md).
-- Size limits: the startup shell uses 73.3 of 98 KiB; the offline precache uses 296,839 of 296,960 bytes.
+- Live: [systembydave.com/noteforge](https://systembydave.com/noteforge/)
+- Copy: [GitHub Pages mirror](https://davehomeassist.github.io/noteforge/)
+- Notion parity: [14 pass, 13 partial, 5 fail](docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md)
+- Startup shell: 73.3 of 98 KiB
+- Offline precache: 121 bytes left
 
 ### Advantages
 
@@ -83,6 +90,14 @@ tag: v1.3.0
 - [🔵] **Reorder and drag motion** — Animate list reorder, block drag and the splitter.
 - [🔵] **Density modes** — Add the two density settings to the tokens.
 
+### Editor feedback, December 23
+
+- [🔵] **Cut and copy a selected image** — Handle a single image, divider or date block ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 1).
+- [🔵] **Paste or drop a banner image** — Accept an image on the banner and header ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 2).
+- [🔵] **Right-click menu** — Offer block, image, banner and sidebar actions ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 3).
+- [🔵] **Optional title rename prompt** — Add a setting to save a new title without the dialog ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 5).
+- [🔵] **Keyboard shortcuts** — Add formatting keys and stop Option+arrow from leaving the note ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), part 2).
+
 ### Exit gate
 
 - [🌐] axe reports zero violations across every scanned surface in both themes. <!-- evidence: test/e2e/a11y-baseline.json https://github.com/DaveHomeAssist/noteforge/actions/runs/51043063024 -->
@@ -137,6 +152,7 @@ goal: Give Notion-class databases a home on plain files.
 
 ### Not yet queued
 
+- [🔵] **Visible way into Collections** — Add a New collection button, menu entry and slash command ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 7).
 - [🔵] **Richer filters** — Add OR groups, comparisons and relative dates.
 - [🔵] **Obsidian Bases adapter** — Import and export table views as .base files.
 - [🔵] **Changelog and release for the December 22 views** — The Unreleased section is empty although Q-005 to Q-007 are live.
@@ -164,6 +180,7 @@ goal: Add inline formatting and nested blocks on the Phase 2 record model.
 - [🔵] **Nested blocks** — Let lists, quotes, callouts and toggles hold children.
 - [🔵] **New blocks** — Add columns, math, bookmark cards and synced blocks.
 - [🔵] **Format toolbar and multi-block drag** — Cover turn into, duplicate, move to page and copy link.
+- [🔵] **Selection across blocks** — Select, type and format over several blocks at once ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 6).
 - [🔵] **Block comments** — Attach single-user notes to block IDs.
 
 ### Exit gate

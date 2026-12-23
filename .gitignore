@@ -4,3 +4,5 @@ build-meta/
 dist/
 node_modules/
 test-results/
+
+__pycache__/
