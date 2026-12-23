@@ -4,11 +4,13 @@ import { previewRoot } from './support/runtime.mjs';
 import { openMenu } from './support/surfaces.mjs';
 import { activatedAppContext } from './support/activated-vault.mjs';
 
+// The build puts the dialogs of one route in one file (vite.config.js), so the file held
+// back or broken here carries the route's name.
 const features = {
   properties: { module: 'properties-view', overlay: '#properties-overlay' },
-  capture: { module: 'quick-capture-view', overlay: '#quick-capture-overlay' },
-  palette: { module: 'command-palette', overlay: '#palette-overlay' },
-  backup: { module: 'backup-view', overlay: '#backup-overlay' },
+  capture: { module: 'daily-ui', overlay: '#quick-capture-overlay' },
+  palette: { module: 'retrieval-ui', overlay: '#palette-overlay' },
+  backup: { module: 'recovery-ui', overlay: '#backup-overlay' },
 };
 async function launch(browser, setup = async () => {}) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -102,7 +104,7 @@ test('activating a lazy menu feature keeps focus on the visible menu button', as
 test('failed Capture module evaluation is handled with bounded recovery', async ({ browser }) => {
   let requests = 0;
   const { context, page, errors } = await launch(browser, async (page) => {
-    await page.route(/\/assets\/quick-capture-view-[^/]+\.js$/, async (route) => {
+    await page.route(/\/assets\/daily-ui-[^/]+\.js$/, async (route) => {
       requests++;
       await route.fulfill({
         contentType: 'text/javascript',
@@ -150,7 +152,7 @@ for (const failure of ['abort', 'stale deploy']) {
   test(`Capture ${failure} stays handled and retries are bounded`, async ({ browser }) => {
     let requests = 0;
     const { context, page, errors } = await launch(browser, async (page) => {
-      await page.route(/\/assets\/quick-capture-view-[^/]+\.js$/, async (route) => {
+      await page.route(/\/assets\/daily-ui-[^/]+\.js$/, async (route) => {
         requests++;
         if (failure === 'abort') await route.abort('failed');
         else await route.fulfill({ status: 404, contentType: 'text/plain', body: 'Gone' });
@@ -176,7 +178,7 @@ test('repeated Backup openings share one mount and Escape closes the resulting d
   let requests = 0;
   const held = new Promise((resolve) => (release = resolve));
   const { context, page, errors } = await launch(browser, async (page) => {
-    await page.route(/\/assets\/backup-view-[^/]+\.js$/, async (route) => {
+    await page.route(/\/assets\/recovery-ui-[^/]+\.js$/, async (route) => {
       requests++;
       await held;
       await route.continue();
@@ -201,7 +203,7 @@ test('repeated Backup openings share one mount and Escape closes the resulting d
 
 test('recovery blocks reload on unsaved writes and exports the mounted draft', async ({ browser }) => {
   const { context, page, errors } = await launch(browser, async (page) => {
-    await page.route(/\/assets\/quick-capture-view-[^/]+\.js$/, (route) =>
+    await page.route(/\/assets\/daily-ui-[^/]+\.js$/, (route) =>
       route.fulfill({
         contentType: 'text/javascript',
         body: 'throw new Error("deliberate evaluation failure")',
@@ -240,7 +242,7 @@ test('recovery blocks reload on unsaved writes and exports the mounted draft', a
 test('save and reload preserves the edited note and resets invocation state', async ({ browser }) => {
   let requests = 0;
   const { context, page, errors } = await launch(browser, async (page) => {
-    await page.route(/\/assets\/quick-capture-view-[^/]+\.js$/, async (route) => {
+    await page.route(/\/assets\/daily-ui-[^/]+\.js$/, async (route) => {
       if (++requests === 1) await route.abort('failed');
       else await route.continue();
     });
@@ -251,7 +253,7 @@ test('save and reload preserves the edited note and resets invocation state', as
     await invoke(page, 'capture');
     await expect(page.getByRole('button', { name: 'Save and reload', exact: true })).toBeVisible();
     // The injected outage has ended before the user requests a safe reload.
-    await page.unroute(/\/assets\/quick-capture-view-[^/]+\.js$/);
+    await page.unroute(/\/assets\/daily-ui-[^/]+\.js$/);
     await Promise.all([
       page.waitForEvent('load'),
       page.getByRole('button', { name: 'Save and reload', exact: true }).click(),
@@ -341,7 +343,7 @@ for (const theme of ['light', 'dark']) {
     for (const width of [375, 1440]) {
       const { context, page, errors } = await launch(browser, async (page) => {
         await page.setViewportSize({ width, height: width === 375 ? 812 : 540 });
-        await page.route(/\/assets\/quick-capture-view-[^/]+\.js$/, (route) =>
+        await page.route(/\/assets\/daily-ui-[^/]+\.js$/, (route) =>
           route.fulfill({
             contentType: 'text/javascript',
             body: 'throw new Error("evaluation failure for recovery scan")',
@@ -411,7 +413,7 @@ test('Daily note loading can be cancelled before creating a note and keeps its r
   let requested = false;
   const held = new Promise((resolve) => (release = resolve));
   const { context, page, errors } = await launch(browser, async (page) => {
-    await page.route(/\/assets\/daily-workflow-[^/]+\.js$/, async (route) => {
+    await page.route(/\/assets\/daily-core-[^/]+\.js$/, async (route) => {
       requested = true;
       await held;
       await route.continue();
@@ -534,7 +536,7 @@ test('a pending Capture survives same-owner workspace initialization', async ({ 
     await workspace;
     await route.continue();
   });
-  await page.route(/\/assets\/quick-capture-view-[^/]+\.js$/, async (route) => {
+  await page.route(/\/assets\/daily-ui-[^/]+\.js$/, async (route) => {
     requested = true;
     await capture;
     await route.continue();

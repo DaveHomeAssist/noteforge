@@ -217,7 +217,9 @@ export default defineConfig(({ command, isPreview }) => ({
     // No inline modulepreload polyfill, so the production CSP stays at
     // `script-src 'self'` plus one hash (no 'unsafe-inline'). es2022 browsers support
     // it, and keep private class members native, which saves about 5 KiB offline.
-    modulePreload: { polyfill: false },
+    // A chunk is not listed as its own preload: import() fetches it anyway, and listing
+    // it would ask twice for a file that cannot be loaded.
+    modulePreload: { polyfill: false, resolveDependencies: (file, deps) => deps.filter((dep) => dep !== file) },
     // Rolldown (Vite 8) otherwise inlines its small namespace-export helper into
     // the first chunk that needs it, which was the lazy YAML parser, so every
     // chunk using the helper (local-date, hence the Daily route) statically
@@ -238,26 +240,30 @@ export default defineConfig(({ command, isPreview }) => ({
             // Fewer chunks compress better and cost fewer requests.
             { name: 'modal', test: /src[\\/]components[\\/](modal|main-view)\.js/ },
             { name: 'dates', test: /src[\\/]utils[\\/](tasks|local-date)\.js/ },
-            // The dialogs of one route load as one file: about 9 KiB less offline.
+            // Dialogs that open on demand, one file per route, and what loads together right
+            // after startup. The two never share a file, so a dialog that cannot be fetched
+            // never takes a running service with it. About 9 KiB less offline.
+            { name: 'daily-ui', test: /src[\\/]components[\\/](quick-capture|task-dashboard|calendar)-view\.js/ },
             {
-              name: 'daily-ui',
-              test: /src[\\/](components[\\/](quick-capture|task-dashboard|calendar)-view|core[\\/](capture|task)-service|utils[\\/](daily-workflow|capture))\.js/,
+              name: 'daily-core',
+              test: /src[\\/](core[\\/](capture|task)-service|utils[\\/](daily-workflow|capture))\.js/,
             },
             {
               name: 'retrieval-ui',
-              test: /src[\\/](components[\\/](command-palette|(find-replace|saved-searches|archive|bulk-actions|link-tools)-view)|core[\\/](bulk|link)-operations|utils[\\/]find-replace)\.js/,
+              test: /src[\\/](components[\\/](command-palette|(find-replace|archive|bulk-actions|link-tools)-view)|app[\\/]palette-commands|core[\\/]bulk-operations|utils[\\/]find-replace)\.js/,
             },
-            {
-              name: 'recovery-ui',
-              test: /src[\\/](components[\\/](history|backup)-view|core[\\/](revision-store|recovery-service|backup))\.js/,
-            },
+            { name: 'recovery-ui', test: /src[\\/]components[\\/](history|backup)-view\.js/ },
+            { name: 'conflict-ui', test: /src[\\/](components[\\/]conflict-view|core[\\/]conflict-recovery)\.js/ },
+            { name: 'settings-ui', test: /src[\\/]components[\\/](settings|trash)-view\.js/ },
             {
               name: 'workspace-ui',
-              test: /src[\\/](components[\\/](workspace|clipper|reconciliation)-view|core[\\/]reconciliation-service|utils[\\/]vault-import)\.js/,
+              test: /src[\\/](components[\\/](clipper|reconciliation)-view|core[\\/]reconciliation-service|utils[\\/]vault-import)\.js/,
             },
+            { name: 'files-ui', test: /src[\\/]utils[\\/](export|vault|json-import)\.js/ },
+            { name: 'recovery-core', test: /src[\\/]core[\\/](revision-store|recovery-service|storage-lease)\.js/ },
             {
               name: 'shared',
-              test: /src[\\/](utils[\\/](helpers|frontmatter|frontmatter-boundary|link-analysis|wikilinks)|core[\\/]note-derived-index)|preload-helper/,
+              test: /src[\\/](utils[\\/](helpers|headings|block-links|frontmatter|frontmatter-boundary|link-analysis|wikilinks)|core[\\/]note-derived-index)|preload-helper/,
             },
           ],
         },

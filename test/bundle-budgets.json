@@ -34,7 +34,9 @@
         "src/core/revision-store.js",
         "src/core/recovery-service.js",
         "src/core/backup.js",
-        "src/core/storage-lease.js"
+        "src/core/storage-lease.js",
+        "chunk:recovery-ui",
+        "chunk:recovery-core"
       ],
       "gzipBudget": 29696
     },
@@ -47,7 +49,8 @@
         "src/components/saved-searches-view.js",
         "src/components/archive-view.js",
         "src/components/bulk-actions-view.js",
-        "src/components/link-tools-view.js"
+        "src/components/link-tools-view.js",
+        "chunk:retrieval-ui"
       ],
       "gzipBudget": 29696
     },
@@ -62,7 +65,9 @@
         "src/core/task-service.js",
         "src/utils/daily-workflow.js",
         "src/utils/local-date.js",
-        "src/utils/capture.js"
+        "src/utils/capture.js",
+        "chunk:daily-ui",
+        "chunk:daily-core"
       ],
       "gzipBudget": 22528
     },
@@ -83,7 +88,8 @@
         "src/components/clipper-view.js",
         "src/components/reconciliation-view.js",
         "src/core/reconciliation-service.js",
-        "src/utils/vault-import.js"
+        "src/utils/vault-import.js",
+        "chunk:workspace-ui"
       ],
       "gzipBudget": 27648
     },
@@ -91,7 +97,8 @@
       "description": "Settings and Trash dialogs.",
       "entries": [
         "src/components/settings-view.js",
-        "src/components/trash-view.js"
+        "src/components/trash-view.js",
+        "chunk:settings-ui"
       ],
       "gzipBudget": 5120
     },
@@ -113,7 +120,8 @@
       "description": "Conflict comparison, draft recovery and resolution; explicit replacement also loads the recovery route for safety history.",
       "entries": [
         "src/components/conflict-view.js",
-        "src/core/conflict-recovery.js"
+        "src/core/conflict-recovery.js",
+        "chunk:conflict-ui"
       ],
       "gzipBudget": 7168
     },
@@ -147,7 +155,7 @@
         "src/app/collections.js",
         "src/components/collections-ui.js"
       ],
-      "gzipBudget": 77824
+      "gzipBudget": 58368
     },
     "precache": {
       "description": "Everything the service worker precaches for offline use (all of dist/ except sw.js itself).",
