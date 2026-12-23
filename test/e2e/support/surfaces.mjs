@@ -149,15 +149,20 @@ export const SURFACES = {
     await page.keyboard.press('Control+/');
     await visible(page, '.blk-actions [role="menuitem"]');
   },
-  // Collections: a grouped table with its filter panel and property menu open, every other view,
+  // Collections: a grouped table with its filter panel open, the property menu, every other view,
   // the property editor, the row picker, Structure Health and a chart in a note.
   'collection-table': async (page) => {
     await equipment(page);
     await page.locator('[data-k="filters"]').click();
     await page.locator('[data-k="group"]').selectOption('Status');
     await page.locator('[data-k="add"]').click();
-    await page.locator('[data-k="menu-properties"]').click();
     await visible(page, '#collection-view .cv__group-row');
+  },
+  // The open menu lies over whatever is under it, so it is scanned without the filter panel.
+  'collection-menu': async (page) => {
+    await equipment(page);
+    await page.locator('[data-k="menu-properties"]').click();
+    await visible(page, '#collection-view .cv__menu-list');
   },
   'collection-board': async (page) => {
     await equipment(page, 'board');
