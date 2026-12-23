@@ -2,6 +2,7 @@
 // it, what interrupts it, and the offer a person sees. The scenarios live in
 // test/fixtures/record-scenarios.js.
 import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { verifyBackup } from '../../src/core/backup.js';
 import { devUrl } from './support/runtime.mjs';
@@ -221,6 +222,29 @@ test.describe('the offer', () => {
       expect(await page.evaluate(() => window.app.db.schemaVersion)).toBe(7);
       expect(await page.evaluate(() => [...window.app.db.notes.values()].map((note) => note.toJSON()))).toEqual(before);
       await expect(offer).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('is readable in both themes and stays inside a phone screen', async ({ browser }) => {
+    const { context, page, offer } = await openApp(browser);
+    try {
+      await expect(offer).toContainText('a backup file is saved first');
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((mode) => window.app.theme.setMode(mode), theme);
+        const { violations } = await new AxeBuilder({ page }).include('.storage-error--records').analyze();
+        expect(violations.map((entry) => entry.id)).toEqual([]);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      const box = await offer.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+      for (const name of ['Back up and update', 'Later']) {
+        const button = await offer.getByRole('button', { name }).boundingBox();
+        expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
+      }
     } finally {
       await context.close();
     }

@@ -1989,12 +1989,11 @@ html[data-font="l"] .editor {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-/* At the bottom, clear of the title bar and the sidebar's controls. */
 .storage-error--records {
   flex-wrap: wrap;
-  top: auto;
-  bottom: 16px;
   width: max-content;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 .storage-error--records p {
   flex: 1 1 280px;

@@ -263,6 +263,15 @@ test('setting versions from before the upgrade are not mistaken for current ones
   assert.deepEqual(opened.config, { values: { themeMode: 'dark' }, versions: { themeMode: 2 } });
 });
 
+test('a vault marked schema 7 that holds anything but records is refused with its source intact', async () => {
+  const storage = memoryVault({ notes: [note('a', 'Not a record')], schemaVersion: 7 });
+  await assert.rejects(new VaultGateway(() => storage).read(), (error) => {
+    assert.match(error.message, /unsupported record format/);
+    assert.deepEqual(error.recoverySource.vault, storage.vault);
+    return true;
+  });
+});
+
 test('a reviewed conflict is only applied while it is still the one reviewed', async () => {
   const saved = await storeNote(note('a', 'Saved'));
   const storage = memoryVault({ notes: [saved], schemaVersion: 7 });

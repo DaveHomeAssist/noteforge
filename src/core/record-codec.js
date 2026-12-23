@@ -13,6 +13,7 @@ import { canonicalJSON } from './vault-transactions.js';
 
 export const isStoredRecord = (value) => Boolean(value?.record && !Object.hasOwn(value, 'content'));
 
+const unsupportedRecord = () => new Error('The saved note uses an unsupported record format.');
 const sameList = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 /** App note -> stored note. `previous` is the stored note this edit started
@@ -32,8 +33,7 @@ export async function storeNote(note, previous = null) {
 export function readStoredNote(stored) {
   if (!isStoredRecord(stored)) return stored;
   const { record, aliases, ...fields } = stored;
-  if (record.v !== RECORD_VERSION || !Array.isArray(record.blocks))
-    throw new Error('The saved note uses an unsupported record format.');
+  if (record.v !== RECORD_VERSION || !Array.isArray(record.blocks)) throw unsupportedRecord();
   return {
     ...fields,
     content: projectRecord(record),
@@ -130,7 +130,12 @@ export function openSnapshot(snapshot) {
         Object.fromEntries(Object.entries(versions ?? {}).filter(([key]) => key !== settingName(key))),
       ),
     },
-    records: snapshot.records.map(([id, record]) => [id, openRecord(record)]),
+    records: snapshot.records.map(([id, record]) => {
+      // A vault marked schema 7 holds records only. Anything else is damage, and
+      // opening it would let the next save hide that. (Review drafts can be older.)
+      if (record?.value && !isStoredRecord(record.value)) throw unsupportedRecord();
+      return [id, openRecord(record)];
+    }),
     conflicts: snapshot.conflicts.map(openConflict),
   };
 }

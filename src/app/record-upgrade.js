@@ -7,7 +7,7 @@ import { icon } from '../ui/icons.js';
 /** @returns {{ start: () => Promise<boolean>, close: () => void }} */
 export function offerRecordUpgrade({ db, ensureRecovery, onLater = () => {} }) {
   const bar = document.createElement('div');
-  bar.className = 'storage-error storage-error--upgrade storage-error--records';
+  bar.className = 'storage-error storage-error--records';
   bar.setAttribute('role', 'region');
   bar.setAttribute('aria-label', 'Note format update');
   bar.innerHTML = `<p role="status"></p><button type="button" class="btn" data-upgrade>Back up and update</button><button type="button" class="btn" data-later>Later</button><button type="button" class="storage-error__close" aria-label="Dismiss" hidden>${icon('x')}</button>`;
