@@ -523,8 +523,8 @@ export class Editor {
     return this.blockEditor?.focusTask(occurrence) || false;
   }
 
-  findEntries() {
-    return this.blockEditor?.findEntries() || [];
+  findEntries(query) {
+    return this.blockEditor?.findEntries(query) || [];
   }
 
   getSourceMarkdown() {

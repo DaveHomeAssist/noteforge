@@ -8,7 +8,8 @@
 // closeBlocks() keep note.content a markdown string, and write every block nobody
 // changed back byte for byte. Design: docs/architecture/editor_core.md.
 
-import { parse, serialize, makeBlock, numberedLabels, LIST_TYPES } from '../utils/blocks.js';
+import { parse, serialize, makeBlock, LIST_TYPES } from '../utils/blocks.js';
+import { listNumbers, makeCallout, makeColumns, makeToggle, makeUnder, nestOf, ownerOf } from '../utils/block-nest.js';
 import { closeBlocks, openBlocks } from '../utils/block-source.js';
 import { inlineTokens, sourceOffset } from '../utils/inline.js';
 import { addLink, hasMark, toggleMark } from '../utils/inline-format.js';
@@ -21,6 +22,7 @@ import { splitFrontmatterSource } from '../utils/frontmatter-boundary.js';
 import { icon } from '../ui/icons.js';
 import { moveMenuFocus } from '../ui/menu-nav.js';
 import { BlockRange } from './block-range.js';
+import { fillNest } from './block-nest-view.js';
 
 const MULTILINE = new Set(['code', 'raw']); // edited as plain multi-line text
 const NONTEXT = new Set(['divider', 'date', 'image']); // not text-editable: select & delete
@@ -36,6 +38,8 @@ export const command = (e) => (MAC ? e.metaKey : e.ctrlKey);
 const FORMAT_KEYS = { b: 'strong', i: 'em', u: 'u', e: 'code' };
 const FORMAT_SHIFT_KEYS = { s: 'del', x: 'del', h: 'mark' };
 const FORMAT_INPUTS = { formatBold: 'strong', formatItalic: 'em', formatUnderline: 'u', formatStrikeThrough: 'del' };
+let dragging = null; // { editor, blocks }
+const OPENED = new Map(); // note + toggle title -> open, for as long as the app is open
 const PASTED_URL = /^(?:https?:\/\/|mailto:)\S+$/i;
 
 // The slash menu lists items in this order, under these group labels.
@@ -85,7 +89,7 @@ const SLASH_ITEMS = [
     icon: 'message-square-warning',
     label: 'Callout',
     hint: 'Highlighted note box',
-    apply: { type: 'quote', text: '[!note] ' },
+    apply: { wrap: 'callout' },
   },
   {
     key: 'code',
@@ -125,7 +129,7 @@ const SLASH_ITEMS = [
     icon: 'list-collapse',
     label: 'Toggle',
     hint: 'Collapsible section',
-    apply: { type: 'raw', text: '<details>\n<summary>Toggle</summary>\n\nHidden content\n\n</details>' },
+    apply: { wrap: 'toggle' },
   },
   { key: 'table', group: 'insert', icon: 'table', label: 'Table', hint: 'Editable table', apply: { type: 'table' } },
   {
@@ -160,6 +164,22 @@ const SLASH_ITEMS = [
     hint: 'Bars or a line from a collection',
     apply: { type: 'code', meta: { lang: 'nf-chart' }, text: '' },
   },
+  {
+    key: 'columns 2',
+    group: 'insert',
+    icon: 'columns-2',
+    label: '2 columns',
+    hint: 'Blocks side by side',
+    apply: { wrap: 'columns', count: 2 },
+  },
+  {
+    key: 'columns 3',
+    group: 'insert',
+    icon: 'columns-3',
+    label: '3 columns',
+    hint: 'Blocks side by side',
+    apply: { wrap: 'columns', count: 3 },
+  },
   { key: 'image', group: 'insert', icon: 'image', label: 'Image', hint: 'Upload a picture', apply: { type: 'image' } },
 ];
 
@@ -167,24 +187,6 @@ const SLASH_ITEMS = [
 function announce(message) {
   const status = document.getElementById('app-status');
   if (status) status.textContent = message;
-}
-
-const CALLOUTS = {
-  note: { icon: 'info', label: 'Note' },
-  tip: { icon: 'lightbulb', label: 'Tip' },
-  info: { icon: 'info', label: 'Info' },
-  important: { icon: 'circle-alert', label: 'Important' },
-  warning: { icon: 'triangle-alert', label: 'Warning' },
-  caution: { icon: 'octagon-alert', label: 'Caution' },
-};
-
-/** Parse a GitHub-style callout header `[!kind] rest` from a quote's text. */
-function parseCallout(text) {
-  const m = /^\[!(\w+)\]\s*(.*)$/s.exec(text || '');
-  if (!m) return null;
-  const kind = m[1].toLowerCase();
-  if (!CALLOUTS[kind]) return null;
-  return { kind, body: m[2] };
 }
 
 const el = (tag, cls) => {
@@ -244,6 +246,12 @@ export class BlockEditor {
     this.noteTitle = opts.noteTitle || 'Untitled';
     this.onStatus = opts.onStatus || (() => {});
     this.enhancer = opts.enhancer || null;
+    // An editor inside a block of another editor: a callout, a toggle, a column.
+    this.opts = opts;
+    this.parent = opts.parent || null;
+    this.parentBlock = opts.parentBlock || null;
+    this.nests = new Map(); // block id -> { nest, kids }, for the blocks that hold others
+    this.titleId = null; // the toggle whose title has the caret
 
     this.#loadSource(opts.initialMarkdown || '');
     this.focusedId = null;
@@ -255,7 +263,6 @@ export class BlockEditor {
     this.imageBusy = false; // an image file is being picked / downscaled
     this.destroyed = false; // set on teardown; late async work becomes a no-op
     this.rendering = false;
-    this.dragId = null;
     this.tableEditing = false; // a table cell holds focus (keep isEditing() true)
     this.lastSnapshotAt = 0;
 
@@ -281,6 +288,11 @@ export class BlockEditor {
 
   serialize() {
     this.syncFocused();
+    return this.markdown();
+  }
+
+  /** The Markdown of the blocks as they are now. */
+  markdown() {
     if (!this.sourceDirty) return this.originalMarkdown;
     const body = closeBlocks(this.blocks, this.source);
     return this.frontmatter ? `${this.frontmatter.raw}${this.frontmatter.separator}${body}` : body;
@@ -297,7 +309,9 @@ export class BlockEditor {
       !!this.menu ||
       this.datePickerOpen ||
       this.imageBusy ||
-      this.tableEditing
+      this.tableEditing ||
+      !!this.titleId ||
+      this.#kids().some((kid) => kid.isEditing())
     );
   }
 
@@ -363,7 +377,7 @@ export class BlockEditor {
 
   #loadSource(markdown) {
     const source = String(markdown ?? '');
-    const split = splitFrontmatterSource(source);
+    const split = this.parent ? { hasFrontmatter: false } : splitFrontmatterSource(source);
     this.originalMarkdown = source;
     this.sourceDirty = false;
     this.frontmatter = split.hasFrontmatter ? { raw: split.raw, separator: split.separator } : null;
@@ -371,7 +385,7 @@ export class BlockEditor {
   }
 
   #open(markdown) {
-    const { blocks, ...source } = openBlocks(markdown);
+    const { blocks, ...source } = openBlocks(markdown, { inside: Boolean(this.parent) });
     this.blocks = blocks;
     this.source = source;
   }
@@ -382,24 +396,48 @@ export class BlockEditor {
   }
 
   focusTask(occurrence) {
-    const tasks = this.blocks.filter((block) => block.type === 'todo');
-    const block = tasks[Number(occurrence)];
-    if (!block) return false;
-    this.focusBlock(block.id, 'start');
-    this.rowOf(block.id)?.scrollIntoView({ block: 'center' });
+    const at = Number(occurrence);
+    const find = (editor, seen) => {
+      let count = seen;
+      for (const block of editor.blocks) {
+        if (block.type === 'todo') {
+          if (count === at) return { editor, block };
+          count += 1;
+        }
+        // The task list counts what stands in toggles and columns, not what is quoted.
+        if (block.type === 'quote') continue;
+        editor.#openToggle(block, () => /\[[ x]\]/i.test(block.text));
+        for (const kid of editor.nests.get(block.id)?.kids ?? []) {
+          const found = find(kid, count);
+          if (typeof found === 'object') return found;
+          count = found;
+        }
+      }
+      return count;
+    };
+    const found = find(this, 0);
+    if (typeof found !== 'object') return false;
+    found.editor.focusBlock(found.block.id, 'start');
+    found.editor.rowOf(found.block.id)?.scrollIntoView({ block: 'center' });
     return true;
   }
 
   /** Plain editable text per block for modeless find navigation. */
-  findEntries() {
+  findEntries(query = '') {
     this.syncFocused();
-    return this.blocks.map((block) => ({ id: block.id, text: block.text }));
+    const word = query.toLowerCase();
+    return this.blocks.flatMap((block) => {
+      this.#openToggle(block, () => word && block.text.toLowerCase().includes(word));
+      const kids = this.nests.get(block.id)?.kids;
+      return kids ? kids.flatMap((kid) => kid.findEntries(query)) : [{ id: block.id, text: block.text }];
+    });
   }
 
   /** Focus one raw block and select an exact UTF-16 text range. */
   selectTextRange(blockId, start, end) {
     const block = this.blockById(blockId);
-    if (!block || NONTEXT.has(block.type) || block.type === 'table') return false;
+    if (!block) return this.#kids().some((kid) => kid.selectTextRange(blockId, start, end));
+    if (NONTEXT.has(block.type) || block.type === 'table') return false;
     this.focusBlock(blockId, start);
     const content = this.contentOf(blockId);
     if (!content) return false;
@@ -469,6 +507,7 @@ export class BlockEditor {
     this.#cleanupImagePicker();
     this.#closeMenu();
     this.#closeBlockActions();
+    this.#dropNests();
     this.range.destroy();
     this.toolbar?.destroy();
     document.removeEventListener('selectionchange', this.__onSelection);
@@ -497,8 +536,10 @@ export class BlockEditor {
     // (which would silently suppress all future blur-commits).
     this.rendering = true;
     try {
+      this.#dropNests();
+      this.#settle();
       setKnownTitles(this.getTitles());
-      const numbers = numberedLabels(this.blocks);
+      const numbers = listNumbers(this.blocks);
       const headingCounts = new Map();
       this.headingAnchors = new Map();
       for (const block of this.blocks) {
@@ -527,8 +568,10 @@ export class BlockEditor {
     const heading = this.headingAnchors?.get(block.id);
     if (heading) {
       row.dataset.level = heading.level;
-      row.dataset.headingAnchor = heading.anchor;
-      row.id = heading.anchor;
+      if (!this.parent) {
+        row.dataset.headingAnchor = heading.anchor;
+        row.id = heading.anchor;
+      }
       row.setAttribute('role', 'heading');
       row.setAttribute('aria-level', String(heading.level));
     }
@@ -545,10 +588,12 @@ export class BlockEditor {
     const marker = this.#buildMarker(block, numbers);
     if (marker) row.appendChild(marker);
 
+    const nest = nestOf(block);
+    if (nest) row.dataset.nest = nest.kind;
     const content = el('div', 'blk markdown');
     content.dataset.type = block.type;
-    // Tables are a non-editable shell containing individually-editable cells.
-    content.contentEditable = NONTEXT.has(block.type) || block.type === 'table' ? 'false' : 'true';
+    // Tables and blocks that hold blocks are a non-editable shell around editable parts.
+    content.contentEditable = NONTEXT.has(block.type) || block.type === 'table' || nest ? 'false' : 'true';
     this.fillContent(content, block, /*raw*/ false);
     row.appendChild(content);
     this.enhancer?.decorateRow?.(row, block, this);
@@ -590,6 +635,10 @@ export class BlockEditor {
   /** Fill a content element with either raw text or rendered HTML. */
   fillContent(content, block, raw) {
     content.className = 'blk markdown'; // reset per-render marker classes (callout/broken)
+    if (nestOf(block)) {
+      this.#fillNest(content, block);
+      return;
+    }
     if (block.type === 'divider') {
       content.innerHTML = '<hr>';
       return;
@@ -627,14 +676,6 @@ export class BlockEditor {
     } else {
       delete content.dataset.raw;
       setKnownTitles(this.getTitles());
-      // A blockquote beginning with `[!kind]` renders as a Notion-style callout.
-      if (block.type === 'quote') {
-        const callout = parseCallout(block.text);
-        if (callout) {
-          this.#fillCallout(content, callout);
-          return;
-        }
-      }
       content.innerHTML = block.text ? renderInline(block.text, this.#renderOptions()) : '';
     }
   }
@@ -662,16 +703,295 @@ export class BlockEditor {
     }
   }
 
-  #fillCallout(content, { kind, body }) {
-    const meta = CALLOUTS[kind];
-    content.classList.add('blk--callout', 'blk--callout-' + kind);
-    const box = el('div', 'blk-callout');
-    const head = el('div', 'blk-callout__head');
-    head.innerHTML = `${icon(meta.icon, { className: 'blk-callout__icon' })}<span>${meta.label}</span>`;
-    const bodyEl = el('div', 'blk-callout__body markdown');
-    bodyEl.innerHTML = body ? renderInline(body, this.#renderOptions()) : '';
-    box.append(head, bodyEl);
-    content.appendChild(box);
+  // === blocks that hold blocks ============================================
+  // Each inside is an editor of its own on the Markdown inside. It reports every
+  // change up, so the note stays one text with one undo history.
+
+  #kids() {
+    return [...this.nests.values()].flatMap(({ kids }) => kids);
+  }
+
+  get root() {
+    return this.parent ? this.parent.root : this;
+  }
+
+  #dropNests(id) {
+    for (const [key, { kids }] of this.nests)
+      if (id === undefined || key === id) {
+        for (const kid of kids) kid.destroy();
+        this.nests.delete(key);
+      }
+  }
+
+  isNest(block) {
+    return this.nests.has(block.id) || Boolean(nestOf(block));
+  }
+
+  #fillNest(content, block) {
+    this.#dropNests(block.id);
+    const nest = nestOf(block);
+    const open = (host, part) =>
+      new BlockEditor(host, {
+        ...this.opts,
+        enhancer: this.enhancer,
+        initialMarkdown: nest.parts[part],
+        history: null,
+        onChange: null,
+        parent: this,
+        parentBlock: block,
+      });
+    const entry = { nest, kids: [] };
+    this.nests.set(block.id, entry);
+    content.classList.add('blk--nest');
+    entry.kids = fillNest(this, block, content, nest, open);
+  }
+
+  /** What is open or closed is how a toggle is looked at, not part of the note. */
+  isOpen(block) {
+    const { open, title } = nestOf(block);
+    return OPENED.get(`${this.noteId}\n${title}`) ?? open;
+  }
+
+  setOpen(block, open) {
+    OPENED.set(`${this.noteId}\n${nestOf(block).title}`, open);
+    this.#rerenderRowShell(block);
+  }
+
+  #openToggle(block, when) {
+    if (nestOf(block)?.kind === 'toggle' && !this.isOpen(block) && when()) this.setOpen(block, true);
+  }
+
+  /** Write what is inside a block back into the block. */
+  #gather(block, change) {
+    const { nest, kids } = this.nests.get(block.id);
+    block.text = nest.build(kids.length ? kids.map((kid) => kid.markdown()) : nest.parts, change);
+  }
+
+  /** A block inside `kid` changed. */
+  nestChanged(kid, coalesce) {
+    this.#gather(kid.parentBlock);
+    this.snapshot(coalesce);
+  }
+
+  /** Another callout type or toggle title. */
+  changeNest(block, change, coalesce = false) {
+    const wasOpen = change.title !== undefined && this.isOpen(block);
+    const entry = this.nests.get(block.id);
+    this.#gather(block, change);
+    entry.nest = nestOf(block);
+    if (wasOpen) OPENED.set(`${this.noteId}\n${entry.nest.title}`, true);
+    this.snapshot(coalesce);
+    if (!change.callout) return;
+    this.#rerenderRowShell(block);
+    this.focusBlock(block.id, 'end');
+  }
+
+  /** What stands under a list item needs that item above it, at the same level. */
+  #settle() {
+    const numbers = listNumbers(this.blocks);
+    for (let i = 0; i < this.blocks.length; i += 1) {
+      const block = this.blocks[i];
+      if (block.meta?.under === undefined) continue;
+      const owner = ownerOf(this.blocks, i);
+      const [inner] = nestOf(block).parts;
+      if (!owner || !inner.trim())
+        this.blocks.splice(i, 1, ...(inner.trim() ? openBlocks(inner, { inside: true }).blocks : []));
+      else if (block.meta.of !== (owner.meta?.indent || 0))
+        Object.assign(block, makeUnder(owner, inner, numbers.get(owner.id)));
+    }
+  }
+
+  /** The caret at the start or the end of everything in this editor. */
+  focusEdge(edge) {
+    this.focusBlock((edge === 'start' ? this.blocks[0] : this.blocks.at(-1)).id, edge);
+  }
+
+  /** The caret leaves `kid` upwards or downwards. */
+  leave(kid, step) {
+    const block = kid.parentBlock;
+    const { kids } = this.nests.get(block.id);
+    const next = kids[kids.indexOf(kid) + step];
+    if (next) next.focusEdge(step < 0 ? 'end' : 'start');
+    else if (step < 0 && this.#titleOf(block)) this.focusTitle(block, 'end');
+    else this.focusBeside(block, step);
+  }
+
+  /** The caret goes to the block before or after `block`, wherever that is. */
+  focusBeside(block, step) {
+    const next = this.blocks[this.indexOfBlock(block.id) + step];
+    if (next) this.focusBlock(next.id, step < 0 ? 'end' : 'start');
+    else if (this.parent) this.parent.leave(this, step);
+    else if (step > 0) this.addAfter(block);
+  }
+
+  /** A new block to type in, after `block`. */
+  addAfter(block, fresh = makeBlock('paragraph', '')) {
+    this.blocks.splice(this.indexOfBlock(block.id) + 1, 0, fresh);
+    this.dropFocusAndRender();
+    this.focusBlock(fresh.id, 'start');
+    this.snapshot();
+  }
+
+  #titleOf(block) {
+    return this.contentOf(block.id)?.querySelector(':scope > .blk-toggle > .blk-toggle__title');
+  }
+
+  focusTitle(block, edge) {
+    const title = this.#titleOf(block);
+    title.focus();
+    const sel = window.getSelection();
+    sel.selectAllChildren(title);
+    if (edge === 'end') sel.collapseToEnd();
+    else sel.collapseToStart();
+  }
+
+  /** Take a block apart: what it held stands in its place. */
+  unwrap(block, focus = null) {
+    const { nest, kids } = this.nests.get(block.id);
+    const empty = kids.findIndex((kid) => kid.blocks.length === 1 && kid.blocks[0] === focus && !focus.text);
+    if (nest.kind === 'columns' && kids.length > 2 && empty >= 0) {
+      block.text = makeColumns(nest.parts.map((_, i) => kids[i].markdown()).toSpliced(empty, 1));
+      this.dropFocusAndRender();
+      this.nests.get(block.id).kids[Math.max(0, empty - 1)].focusEdge('end');
+      this.snapshot();
+      return;
+    }
+    const inside = kids.length
+      ? kids.flatMap((kid) => kid.blocks)
+      : nest.parts.flatMap((part) => openBlocks(part, { inside: true }).blocks);
+    if (nest.title) inside.unshift(makeBlock('paragraph', nest.title));
+    this.blocks.splice(this.indexOfBlock(block.id), 1, ...inside);
+    this.dropFocusAndRender();
+    this.focusBlock((focus ?? inside[0]).id, 'start');
+    this.snapshot();
+  }
+
+  /** Put neighbouring blocks into a new callout, toggle or columns block. */
+  #wrap(blocks, { wrap, count }) {
+    const list = this.withFamily(blocks);
+    const at = this.indexOfBlock(list[0].id);
+    const [first] = list;
+    const spell = (some) => closeBlocks(some.map((block) => ({ ...block, origin: undefined })));
+    const inner = spell(list);
+    const text = this.hasPlainText(first) && first.type !== 'code';
+    const one = text && list.length === 1;
+    const parts = Array.from({ length: count ?? 0 }, (_, i) =>
+      list.length === count ? spell([list[i]]) : i ? '' : inner,
+    );
+    const block =
+      wrap === 'callout'
+        ? makeBlock('quote', makeCallout(one ? first.text : inner))
+        : makeBlock(
+            'raw',
+            wrap === 'columns'
+              ? makeColumns(parts)
+              : makeToggle(text ? first.text : '', text ? spell(list.slice(1)) : inner),
+          );
+    this.blocks.splice(at, list.length, block);
+    if (at === this.blocks.length - 1 && !this.parent) this.blocks.push(makeBlock('paragraph', ''));
+    if (wrap === 'toggle') OPENED.set(`${this.noteId}\n${nestOf(block).title}`, true);
+    this.dropFocusAndRender();
+    if (wrap === 'toggle') this.focusTitle(block, 'end');
+    else this.nests.get(block.id).kids[0].focusEdge('end');
+    this.snapshot();
+  }
+
+  /** Move blocks into the block above them, when that one can hold blocks. */
+  nestUnder(blocks) {
+    const list = this.withFamily(blocks);
+    const above = this.blocks[this.indexOfBlock(list[0].id) - 1];
+    if (!above) return false;
+    const kind = nestOf(above)?.kind;
+    const holds = kind ? kind !== 'columns' : above.type === 'quote' || LIST_TYPES.has(above.type);
+    if (!holds) return false;
+    this.syncFocused();
+    const nested = closeBlocks(list.map((block) => ({ ...block })));
+    this.blocks = this.blocks.filter((block) => !list.includes(block));
+    let into = above;
+    if (kind) {
+      const nest = nestOf(above);
+      above.text = nest.build([[nest.parts[0], nested].filter(Boolean).join('\n\n')]);
+      if (kind === 'toggle') OPENED.set(`${this.noteId}\n${nest.title}`, true);
+    } else if (above.type === 'quote') above.text = `${above.text}\n\n${nested}`;
+    else {
+      const { type, text, meta } = makeUnder(above, nested, listNumbers(this.blocks).get(above.id));
+      into = makeBlock(type, text, meta);
+      this.blocks.splice(this.indexOfBlock(above.id) + 1, 0, into);
+    }
+    this.dropFocusAndRender();
+    const kid = this.nests.get(into.id)?.kids[0];
+    kid?.focusBlock(kid.blocks[Math.max(0, kid.blocks.length - list.length)].id, 'end');
+    this.snapshot();
+    return true;
+  }
+
+  /** Move a block, and what follows it, out of `kid` to stand after the block that held them. */
+  takeOut(kid, block) {
+    const holder = kid.parentBlock;
+    const at = kid.indexOfBlock(block.id);
+    const out = kid.blocks.slice(at); // what follows comes along, so the order stays
+    this.root.together(() => {
+      kid.#remove(out);
+      this.blocks.splice(this.indexOfBlock(holder.id) + 1, 0, ...out);
+      this.dropFocusAndRender(); // drops what stood under a list item when it is empty
+      this.focusBlock(block.id, 'end');
+      this.snapshot();
+    });
+  }
+
+  /** Several changes as one undo step. */
+  together(change) {
+    this.holding = true;
+    try {
+      change();
+    } finally {
+      this.holding = false;
+    }
+    this.snapshot();
+  }
+
+  /** The row of this editor that a node is in, past any rows inside it. */
+  ownRow(node) {
+    let row = (node?.nodeType === 1 ? node : node?.parentElement)?.closest?.('.blk-row');
+    while (row && row.parentElement !== this.host) row = row.parentElement.closest('.blk-row');
+    return row ?? null;
+  }
+
+  /** Whether an event is this editor's own, not one of an editor inside it. */
+  owns(node) {
+    const element = node?.nodeType === 1 ? node : node?.parentElement;
+    return element?.closest?.('.editor__blocks, .blk-nest') === this.host;
+  }
+
+  /** What stands right under a list item, if anything does. */
+  #under(block) {
+    const next = this.blocks[this.indexOfBlock(block.id) + 1];
+    return next?.meta?.of !== undefined && next.meta.of === (block.meta?.indent || 0) ? next : null;
+  }
+
+  /** Another level for a list item. What stands under it comes along. */
+  #setIndent(block, indent) {
+    const under = LIST_TYPES.has(block.type) && this.#under(block);
+    block.meta = { ...block.meta, indent };
+    if (under) Object.assign(under, makeUnder(block, nestOf(under).parts[0], listNumbers(this.blocks).get(block.id)));
+  }
+
+  /** Blocks with all that belongs to them: deeper list items and what stands under an item. */
+  withFamily(blocks) {
+    const all = new Set(blocks);
+    for (const block of blocks) {
+      if (!LIST_TYPES.has(block.type)) continue;
+      const level = block.meta?.indent || 0;
+      for (const next of this.blocks.slice(this.indexOfBlock(block.id) + 1)) {
+        const mine =
+          next.meta?.under === undefined
+            ? LIST_TYPES.has(next.type) && (next.meta?.indent || 0) > level
+            : next.meta.of >= level;
+        if (!mine) break;
+        all.add(next);
+      }
+    }
+    return this.blocks.filter((block) => all.has(block));
   }
 
   // === tables (editable grid) =============================================
@@ -877,6 +1197,14 @@ export class BlockEditor {
   }
 
   syncFocused() {
+    for (const [id, { kids }] of this.nests) {
+      if (!kids.some((kid) => kid.isEditing())) continue;
+      for (const kid of kids) kid.syncFocused();
+      const block = this.blockById(id);
+      const before = block?.text;
+      if (block) this.#gather(block);
+      if (block?.text !== before) this.sourceDirty = true;
+    }
     if (!this.focusedId) return;
     const block = this.blockById(this.focusedId);
     const content = this.contentOf(this.focusedId);
@@ -892,6 +1220,13 @@ export class BlockEditor {
     const block = this.blockById(id);
     const content = this.contentOf(id);
     if (!block || !content) return;
+    if (this.nests.has(id)) {
+      const { kids } = this.nests.get(id);
+      if (this.#titleOf(block) && !(caret === 'end' && kids.length)) this.focusTitle(block, caret);
+      else if (caret === 'end') kids.at(-1).focusEdge('end');
+      else kids[0].focusEdge('start');
+      return;
+    }
     if (NONTEXT.has(block.type) || block.type === 'table') {
       this.selectedId = id;
       this.focusedId = null;
@@ -964,25 +1299,25 @@ export class BlockEditor {
   hasPlainText(block) {
     if (NONTEXT.has(block.type) || block.type === 'table' || block.type === 'raw') return false;
     if (block.type === 'code') return block.meta?.lang !== 'nf-chart';
-    return !(block.type === 'quote' && parseCallout(block.text));
+    return !this.isNest(block);
   }
 
   // === event binding ======================================================
 
   #bind() {
-    const h = this.host;
-    h.addEventListener('focusin', (e) => this.#onFocusIn(e));
-    h.addEventListener('focusout', (e) => this.#onFocusOut(e));
-    h.addEventListener('input', (e) => this.#onInput(e));
-    h.addEventListener('keydown', (e) => this.#onKeydown(e));
-    h.addEventListener('paste', (e) => this.#onPaste(e));
-    h.addEventListener('compositionstart', () => (this.isComposing = true));
-    h.addEventListener('compositionend', (e) => this.#onCompositionEnd(e));
-    h.addEventListener('mousedown', (e) => this.#onMouseDown(e));
-    h.addEventListener('click', (e) => this.#onClick(e));
-    h.addEventListener('copy', (e) => this.#onCopy(e));
-    h.addEventListener('cut', (e) => this.#onCopy(e, /*cut*/ true));
-    h.addEventListener('beforeinput', (e) => {
+    const on = (type, handle) => this.host.addEventListener(type, (event) => this.owns(event.target) && handle(event));
+    on('focusin', (e) => this.#onFocusIn(e));
+    on('focusout', (e) => this.#onFocusOut(e));
+    on('input', (e) => this.#onInput(e));
+    on('keydown', (e) => this.#onKeydown(e));
+    on('paste', (e) => this.#onPaste(e));
+    on('compositionstart', () => (this.isComposing = true));
+    on('compositionend', (e) => this.#onCompositionEnd(e));
+    on('mousedown', (e) => this.#onMouseDown(e));
+    on('click', (e) => this.#onClick(e));
+    on('copy', (e) => this.#onCopy(e));
+    on('cut', (e) => this.#onCopy(e, /*cut*/ true));
+    on('beforeinput', (e) => {
       const kind = FORMAT_INPUTS[e.inputType];
       if (!kind) return;
       e.preventDefault();
@@ -992,10 +1327,10 @@ export class BlockEditor {
     document.addEventListener('selectionchange', this.__onSelection);
 
     // drag reorder
-    h.addEventListener('dragstart', (e) => this.#onDragStart(e));
-    h.addEventListener('dragover', (e) => this.#onDragOver(e));
-    h.addEventListener('drop', (e) => this.#onDrop(e));
-    h.addEventListener('dragend', () => this.#clearDrop());
+    on('dragstart', (e) => this.#onDragStart(e));
+    on('dragover', (e) => this.#onDragOver(e));
+    on('drop', (e) => this.#onDrop(e));
+    on('dragend', () => this.#endDrag());
 
     // Close menus when the window shifts under them — but NOT when the scroll
     // happens inside the menu itself (that would break scrolling a long menu).
@@ -1009,7 +1344,20 @@ export class BlockEditor {
     window.addEventListener('scroll', this.__onWinChange, true);
   }
 
+  /** Only one editor of the note has a selection: the others let go of theirs. */
+  #claim() {
+    const { root } = this;
+    const last = root.current;
+    root.current = this;
+    if (!last || last === this || last.destroyed) return;
+    last.range.end();
+    last.clearMultiSelect();
+    if (last.selectedId) last.rowOf(last.selectedId)?.classList.remove('blk-row--selected');
+    last.selectedId = null;
+  }
+
   #onFocusIn(e) {
+    this.#claim();
     if (this.range.active) return;
     const content = e.target.closest('.blk[contenteditable="true"]');
     if (!content || !this.host.contains(content)) return;
@@ -1035,14 +1383,11 @@ export class BlockEditor {
 
   /** The source offset behind the n-th character of a rendered block. */
   #sourceOffsetOf(block, seen) {
-    if (MULTILINE.has(block.type)) return seen;
-    const callout = block.type === 'quote' && parseCallout(block.text);
-    const body = callout ? callout.body : block.text;
-    const before = callout ? CALLOUTS[callout.kind].label.length : 0;
-    return block.text.length - body.length + sourceOffset(inlineTokens(body), body, Math.max(0, seen - before));
+    return MULTILINE.has(block.type) ? seen : sourceOffset(inlineTokens(block.text), block.text, seen);
   }
 
   #onFocusOut(e) {
+    if (this.destroyed) return;
     // A re-render detaches the focused block and fires a synchronous focusout on
     // stale DOM; the model is already authoritative, so never commit then.
     if (this.rendering || this.range.active) return;
@@ -1152,7 +1497,9 @@ export class BlockEditor {
   #rerenderRowShell(block) {
     const row = this.rowOf(block.id);
     if (!row) return;
-    const numbers = numberedLabels(this.blocks);
+    if (this.blocks[this.indexOfBlock(block.id) + 1]?.meta?.under !== undefined) return this.#render();
+    this.#dropNests(block.id);
+    const numbers = listNumbers(this.blocks);
     const fresh = this.#buildRow(block, numbers);
     // Swapping the focused row fires a synchronous focusout on the old (raw)
     // content; the model is already authoritative, so suppress that stale commit
@@ -1167,7 +1514,7 @@ export class BlockEditor {
   }
 
   #renumber() {
-    const numbers = numberedLabels(this.blocks);
+    const numbers = listNumbers(this.blocks);
     for (const b of this.blocks) {
       if (b.type !== 'numbered') continue;
       const marker = this.rowOf(b.id)?.querySelector('.blk-marker--num');
@@ -1187,12 +1534,12 @@ export class BlockEditor {
     const key = e.key.toLowerCase();
     if (mod && key === 'z' && !e.shiftKey) {
       e.preventDefault();
-      this.#undo();
+      this.root.#undo();
       return;
     }
     if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
       e.preventDefault();
-      this.#redo();
+      this.root.#redo();
       return;
     }
 
@@ -1265,7 +1612,7 @@ export class BlockEditor {
   /** The blocks a whole-block command is about: the selected ones, else the current one. */
   commandBlocks() {
     if (this.selectedIds.size) return this.blocks.filter((block) => this.selectedIds.has(block.id));
-    const block = this.blockById(this.selectedId ?? this.focusedId);
+    const block = this.blockById(this.selectedId ?? this.focusedId ?? this.titleId);
     return block ? [block] : [];
   }
 
@@ -1295,19 +1642,55 @@ export class BlockEditor {
     this.snapshot();
   }
 
-  /** Move neighbouring blocks one place up or down, keeping the caret. */
-  #move(blocks, step) {
+  /** Move blocks one place up or down, keeping the caret. A list item takes its children along. */
+  #move(chosen, step) {
+    const blocks = this.withFamily(chosen);
+    const rest = this.blocks.filter((block) => !blocks.includes(block));
     const from = this.indexOfBlock(blocks[0].id);
-    const to = from + step;
-    if (to < 0 || to + blocks.length > this.blocks.length) return;
+    let to = from + step;
+    if (step > 0 && rest[from]) to = from + this.withFamily([rest[from]]).length;
+    // Past everything that belongs to the block above.
+    const level = LIST_TYPES.has(blocks[0].type) ? blocks[0].meta?.indent || 0 : -1;
+    while (
+      step < 0 &&
+      to > 0 &&
+      (rest[to].meta?.under !== undefined ||
+        (level >= 0 && LIST_TYPES.has(rest[to].type) && (rest[to].meta?.indent || 0) > level))
+    )
+      to -= 1;
+    if (to < 0 || to > rest.length) {
+      if (this.parent) this.parent.#moveOut(this, blocks, step);
+      return;
+    }
     const content = this.contentOf(blocks[0].id);
     const offset = this.focusedId ? this.#caretOffset(content) : 'end';
-    this.blocks.splice(to, 0, ...this.blocks.splice(from, blocks.length));
-    this.#redrawWith(blocks, offset);
+    this.blocks = rest.toSpliced(to, 0, ...blocks);
+    this.#redrawWith(chosen, offset);
+    announce(`${chosen.length > 1 ? 'Blocks' : 'Block'} moved ${step < 0 ? 'up' : 'down'}.`);
+  }
+
+  /** Blocks at the edge of `kid` move on to stand before or after the block that holds them. */
+  #moveOut(kid, blocks, step) {
+    const holder = kid.parentBlock;
+    this.root.together(() => {
+      kid.#remove(blocks);
+      this.blocks.splice(this.indexOfBlock(holder.id) + (step > 0 ? 1 : 0), 0, ...blocks);
+      this.dropFocusAndRender();
+      this.focusBlock(blocks[0].id, 'end');
+      this.snapshot();
+    });
     announce(`${blocks.length > 1 ? 'Blocks' : 'Block'} moved ${step < 0 ? 'up' : 'down'}.`);
   }
 
-  #duplicate(blocks) {
+  /** Take blocks out of this editor, leaving something to type in. */
+  #remove(blocks) {
+    this.blocks = this.blocks.filter((block) => !blocks.includes(block));
+    if (!this.blocks.length) this.blocks.push(makeBlock('paragraph', ''));
+    this.snapshot();
+  }
+
+  #duplicate(chosen) {
+    const blocks = this.withFamily(chosen);
     // A copy never takes the original's ^block-id: links must keep one target.
     const copies = blocks.map(({ type, text, meta }) => {
       const { blockId: _blockId, ...rest } = meta || {};
@@ -1315,7 +1698,7 @@ export class BlockEditor {
     });
     this.blocks.splice(this.indexOfBlock(blocks.at(-1).id) + 1, 0, ...copies);
     this.#redrawWith(copies, 'end');
-    announce(blocks.length > 1 ? `${blocks.length} blocks duplicated.` : 'Block duplicated.');
+    announce(chosen.length > 1 ? `${chosen.length} blocks duplicated.` : 'Block duplicated.');
   }
 
   /** Change the list level of some blocks by one step. */
@@ -1323,7 +1706,7 @@ export class BlockEditor {
     const lists = blocks.filter((block) => LIST_TYPES.has(block.type));
     if (!lists.length) return;
     for (const block of lists)
-      block.meta = { ...block.meta, indent: Math.max(0, Math.min(MAX_INDENT, (block.meta?.indent || 0) + step)) };
+      this.#setIndent(block, Math.max(0, Math.min(MAX_INDENT, (block.meta?.indent || 0) + step)));
     const ids = blocks.map((block) => block.id);
     if (this.range.active) this.range.end();
     this.selectBlocks(ids);
@@ -1336,11 +1719,30 @@ export class BlockEditor {
     this.selectedIds = new Set(ids);
     this._selectAnchor = ids[0] ?? null;
     this._selectHead = ids.at(-1) ?? null;
-    this.focusedId = null;
+    this.#showSelected();
+  }
+
+  /** Select every block between two. */
+  selectSpan(a, b) {
+    const [from, to] = [this.indexOfBlock(a), this.indexOfBlock(b)].sort((x, y) => x - y);
+    this.selectBlocks(this.blocks.slice(from, to + 1).map((block) => block.id));
+  }
+
+  /** Mark the selected rows; the host takes the keyboard, and the block in edit is drawn again. */
+  #showSelected() {
     this.selectedId = null;
-    this.#render();
     this.host.focus({ preventScroll: true });
+    this.focusedId = null;
+    this.#markRows();
     this.selectionMoved();
+  }
+
+  #markRows() {
+    for (const row of this.host.children)
+      row.classList.toggle(
+        'blk-row--selected',
+        this.selectedIds.has(row.dataset.id) || row.dataset.id === this.selectedId,
+      );
   }
 
   selectAllBlocks() {
@@ -1363,8 +1765,8 @@ export class BlockEditor {
   #onFarArrow(e, block, content) {
     e.preventDefault();
     const up = e.key === 'ArrowUp';
+    if (!e.shiftKey) return this.root.focusEdge(up ? 'start' : 'end');
     const target = up ? this.blocks[0] : this.blocks.at(-1);
-    if (!e.shiftKey) return this.focusBlock(target.id, up ? 'start' : 'end');
     const { start, end } = this.#selection(content);
     const edge = up ? 0 : target.text.length;
     if (target === block) this.#select(content, up ? end : start, edge);
@@ -1537,6 +1939,16 @@ export class BlockEditor {
     const before = block.text.slice(0, offset);
     const after = block.text.slice(offset);
 
+    // Enter on the empty last line inside a callout, quote, toggle or list item goes on after it.
+    if (this.parent && !block.text && block.type === 'paragraph' && this.#isExit(block)) {
+      const holder = this.parentBlock;
+      this.root.together(() => {
+        this.#remove([block]);
+        this.parent.addAfter(holder);
+      });
+      return;
+    }
+
     // Enter on an empty list item exits the list.
     if (LIST_TYPES.has(block.type) && block.text.trim() === '') {
       block.type = 'paragraph';
@@ -1556,10 +1968,17 @@ export class BlockEditor {
       if (newType === 'todo') newMeta.checked = false;
     }
     const nb = makeBlock(newType, after, newMeta);
-    this.blocks.splice(this.indexOfBlock(block.id) + 1, 0, nb);
+    // What stands under an item stays with it when the caret was at its end.
+    const under = !after && this.#under(block) ? 1 : 0;
+    this.blocks.splice(this.indexOfBlock(block.id) + 1 + under, 0, nb);
     this.dropFocusAndRender();
     this.focusBlock(nb.id, 'start');
     this.snapshot();
+  }
+
+  /** The empty last block of an inside that Enter leaves. A column is left with the arrows. */
+  #isExit(block) {
+    return this.blocks.length > 1 && this.blocks.at(-1) === block && nestOf(this.parentBlock)?.kind !== 'columns';
   }
 
   #onBackspace(e, block, content) {
@@ -1579,8 +1998,21 @@ export class BlockEditor {
 
     // Merge into previous block.
     const idx = this.indexOfBlock(block.id);
-    if (idx <= 0) return;
+    if (idx <= 0) {
+      if (this.parent && MULTILINE.has(block.type) === false) this.parent.unwrap(this.parentBlock, block);
+      return;
+    }
     const prev = this.blocks[idx - 1];
+    if (this.isNest(prev)) {
+      // Into the block above; an empty line is gone with it.
+      if (!block.text) {
+        this.blocks.splice(idx, 1);
+        this.dropFocusAndRender();
+        this.snapshot();
+      }
+      this.focusBlock(prev.id, 'end');
+      return;
+    }
     if (NONTEXT.has(prev.type)) {
       this.#deleteBlock(prev.id, false);
       this.focusBlock(block.id, 'start');
@@ -1615,7 +2047,7 @@ export class BlockEditor {
       this.focusBlock(block.id, offset);
       return;
     }
-    if (MULTILINE.has(block.type) || MULTILINE.has(next.type)) return;
+    if (MULTILINE.has(block.type) || MULTILINE.has(next.type) || this.isNest(next)) return;
     e.preventDefault();
     const joinAt = block.text.length;
     block.text = block.text + next.text;
@@ -1631,14 +2063,15 @@ export class BlockEditor {
     if (LIST_TYPES.has(block.type)) {
       const cur = block.meta?.indent || 0;
       const next = e.shiftKey ? Math.max(0, cur - 1) : Math.min(MAX_INDENT, cur + 1);
-      block.meta = { ...block.meta, indent: next };
+      this.#setIndent(block, next);
       const off = this.#caretOffset(content);
+      if (e.shiftKey && !cur && this.parent) return this.parent.takeOut(this, block);
       this.#rerenderRowShell(block);
       this.focusBlock(block.id, off);
       this.snapshot();
-    } else {
-      this.#insertText(content, block, '  ');
-    }
+    } else if (MULTILINE.has(block.type)) this.#insertText(content, block, '  ');
+    else if (e.shiftKey) this.parent?.takeOut(this, block);
+    else if (!this.nestUnder([block])) this.#insertText(content, block, '  ');
   }
 
   #onArrowPrev(e, block, content) {
@@ -1648,7 +2081,14 @@ export class BlockEditor {
     if (e.key === 'ArrowLeft' && (offset !== 0 || e.altKey)) return;
     if (e.key === 'ArrowUp' && !inFirstLine) return;
     const idx = this.indexOfBlock(block.id);
-    if (idx <= 0) return;
+    if (idx <= 0 || this.isNest(this.blocks[idx - 1])) {
+      if (idx <= 0 && !this.parent) return;
+      e.preventDefault();
+      if (!e.shiftKey) this.focusBeside(block, -1);
+      else if (idx <= 0) this.parent.selectBlocks([this.parentBlock.id]);
+      else this.selectBlocks([this.blocks[idx - 1].id, block.id]);
+      return;
+    }
     const prev = this.blocks[idx - 1];
     if (e.shiftKey) return this.#spanTo(e, block, content, prev, this.hasPlainText(prev) ? prev.text.length : 0);
     e.preventDefault();
@@ -1662,7 +2102,14 @@ export class BlockEditor {
     if (e.key === 'ArrowRight' && (offset !== block.text.length || e.altKey)) return;
     if (e.key === 'ArrowDown' && !inLastLine) return;
     const idx = this.indexOfBlock(block.id);
-    if (idx >= this.blocks.length - 1) return;
+    if (idx >= this.blocks.length - 1 || this.isNest(this.blocks[idx + 1])) {
+      if (idx >= this.blocks.length - 1 && !this.parent) return;
+      e.preventDefault();
+      if (!e.shiftKey) this.focusBeside(block, 1);
+      else if (idx >= this.blocks.length - 1) this.parent.selectBlocks([this.parentBlock.id]);
+      else this.selectBlocks([block.id, this.blocks[idx + 1].id]);
+      return;
+    }
     const next = this.blocks[idx + 1];
     if (e.shiftKey) return this.#spanTo(e, block, content, next, e.key === 'ArrowDown' ? next.text.length : 0);
     e.preventDefault();
@@ -1726,7 +2173,9 @@ export class BlockEditor {
       const row = e.target.closest('.blk-row');
       if (row) {
         e.preventDefault();
-        this.#selectRangeTo(row.dataset.id);
+        // From outside, the whole block that holds this one is meant.
+        if (this.parent && !this.isEditing()) this.parent.#selectRangeTo(this.parentBlock.id);
+        else this.#selectRangeTo(row.dataset.id);
         return;
       }
     }
@@ -2056,6 +2505,11 @@ export class BlockEditor {
     }
     this.#closeMenu();
     const spec = item.apply;
+    if (spec.wrap) {
+      const all = [block, ...(m.also ?? [])].filter((other) => this.blocks.includes(other));
+      this.#wrap(all, spec);
+      return;
+    }
     const also = (m.also ?? []).filter((other) => this.blocks.includes(other));
     if (
       also.length &&
@@ -2146,19 +2600,20 @@ export class BlockEditor {
     const blocks = this.selectedIds.has(block.id) ? this.commandBlocks() : [block];
     const first = this.indexOfBlock(blocks[0].id);
     const actions = [
-      blocks.every((entry) => !NONTEXT.has(entry.type) && entry.type !== 'table') && {
+      blocks.every((entry) => !NONTEXT.has(entry.type) && entry.type !== 'table' && !this.isNest(entry)) && {
         id: 'turn-into',
         icon: 'repeat',
         label: 'Turn into…',
       },
+      blocks.length === 1 && this.isNest(block) && { id: 'ungroup', icon: 'ungroup', label: 'Ungroup' },
       { id: 'duplicate', icon: 'copy', label: 'Duplicate', hint: MAC ? '⌘ D' : 'Ctrl D' },
-      { id: 'move-up', icon: 'arrow-up', label: 'Move up', hint: 'Alt Shift ↑', disabled: first === 0 },
+      { id: 'move-up', icon: 'arrow-up', label: 'Move up', hint: 'Alt Shift ↑', disabled: first === 0 && !this.parent },
       {
         id: 'move-down',
         icon: 'arrow-down',
         label: 'Move down',
         hint: 'Alt Shift ↓',
-        disabled: first + blocks.length === this.blocks.length,
+        disabled: !this.parent && first + this.withFamily(blocks).length === this.blocks.length,
       },
       { id: 'delete', icon: 'trash-2', label: 'Delete', danger: true },
     ].filter(Boolean);
@@ -2216,9 +2671,12 @@ export class BlockEditor {
       this.focusBlock(block.id, 'end');
       this.#openMenu('slash', block, this.contentOf(block.id), null);
       if (this.menu) this.menu.also = rest;
-    } else if (action === 'delete') {
-      if (blocks.length > 1) this.#deleteSelected();
-      else this.#deleteBlock(block.id, this.indexOfBlock(block.id) > 0);
+    } else if (action === 'ungroup') this.unwrap(block);
+    else if (action === 'delete') {
+      if (this.withFamily(blocks).length > 1) {
+        this.selectedIds = new Set(this.withFamily(blocks).map((entry) => entry.id));
+        this.#deleteSelected();
+      } else this.#deleteBlock(block.id, this.indexOfBlock(block.id) > 0);
       announce(blocks.length > 1 ? `${blocks.length} blocks deleted.` : 'Block deleted.');
     } else if (action === 'duplicate') this.#duplicate(blocks);
     else this.#move(blocks, action === 'move-up' ? -1 : 1);
@@ -2416,18 +2874,34 @@ export class BlockEditor {
 
   // === drag reorder =======================================================
 
+  // `dragging` is shared, because blocks move between the editors of one note.
+
   #onDragStart(e) {
     const handle = e.target.closest('.blk-handle');
     if (!handle) return;
-    const row = handle.closest('.blk-row');
-    this.dragId = row.dataset.id;
+    const block = this.blockById(this.ownRow(handle).dataset.id);
+    this.syncFocused();
+    const blocks = this.withFamily(this.selectedIds.has(block.id) ? this.commandBlocks() : [block]);
+    dragging = { editor: this, blocks };
     e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', this.dragId);
-    row.classList.add('blk-row--dragging');
+    e.dataTransfer.setData('text/plain', closeBlocks(blocks));
+    for (const { id } of blocks) this.rowOf(id)?.classList.add('blk-row--dragging');
+  }
+
+  /** Where a drag would land: { row, side } with side 'before', 'after' or 'beside'. */
+  #dropSpot(e) {
+    const { editor, blocks } = dragging;
+    if (editor.root !== this.root) return null;
+    if (blocks.some(({ id }) => editor.rowOf(id)?.contains(this.host))) return null; // into itself
+    const row = this.ownRow(e.target) ?? this.host.lastElementChild;
+    if (!row?.dataset.id || (editor === this && blocks.some(({ id }) => id === row.dataset.id))) return null;
+    const rect = row.getBoundingClientRect();
+    if (!this.parent && e.clientX > rect.right - Math.min(72, rect.width * 0.15)) return { row, side: 'beside' };
+    return { row, side: e.clientY > rect.top + rect.height / 2 ? 'after' : 'before' };
   }
 
   #onDragOver(e) {
-    if (!this.dragId) {
+    if (!dragging) {
       // Allow an external image file to be dropped onto the canvas.
       if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) {
         e.preventDefault();
@@ -2435,58 +2909,83 @@ export class BlockEditor {
       }
       return;
     }
+    this.root.#clearDrop();
+    const spot = this.#dropSpot(e);
+    if (!spot) return;
     e.preventDefault();
-    const row = e.target.closest('.blk-row');
-    this.#clearDrop();
-    if (row && row.dataset.id !== this.dragId) {
-      const rect = row.getBoundingClientRect();
-      const after = e.clientY > rect.top + rect.height / 2;
-      row.classList.add(after ? 'blk-row--drop-after' : 'blk-row--drop-before');
-    }
+    spot.row.classList.add(`blk-row--drop-${spot.side}`);
   }
 
   #onDrop(e) {
-    if (!this.dragId) {
+    if (!dragging) {
       // External image file drop -> image block near the drop target.
       const file = this.imageFileFrom(e.dataTransfer);
       if (file) {
         e.preventDefault();
-        const row = e.target.closest('.blk-row');
+        const row = this.ownRow(e.target);
         const block = (row && this.blockById(row.dataset.id)) || this.blocks[this.blocks.length - 1];
         this.insertImageFromFile(file, block);
       }
       return;
     }
     e.preventDefault();
-    const row = e.target.closest('.blk-row');
-    if (row && row.dataset.id !== this.dragId) {
-      const rect = row.getBoundingClientRect();
-      const after = e.clientY > rect.top + rect.height / 2;
-      const from = this.indexOfBlock(this.dragId);
-      const [moved] = this.blocks.splice(from, 1);
-      let to = this.indexOfBlock(row.dataset.id);
-      if (after) to += 1;
-      this.blocks.splice(to, 0, moved);
+    const spot = this.#dropSpot(e);
+    const { editor, blocks } = dragging;
+    this.#endDrag();
+    if (spot) this.#dropBlocks(editor, blocks, this.blockById(spot.row.dataset.id), spot.side);
+  }
+
+  #dropBlocks(from, blocks, target, side) {
+    const { root } = this;
+    root.together(() => {
+      const beside = side === 'beside';
+      if (beside) {
+        const holder = nestOf(target)?.kind === 'columns';
+        const family = this.withFamily([target]).filter((block) => !blocks.includes(block));
+        const inner = closeBlocks(blocks.map((block) => ({ ...block })));
+        if (holder) target.text = nestOf(target).build([...nestOf(target).parts, inner]);
+        else {
+          const columns = makeBlock('raw', makeColumns([closeBlocks(family.map((block) => ({ ...block }))), inner]));
+          this.blocks.splice(this.indexOfBlock(target.id), family.length, columns);
+        }
+      }
+      if (from === this) this.blocks = this.blocks.filter((block) => !blocks.includes(block));
+      else from.#remove(blocks);
+      if (!beside) {
+        const last = side === 'after' ? this.withFamily([target]).at(-1) : target;
+        const level = LIST_TYPES.has(target.type) ? target.meta?.indent || 0 : 0;
+        const shift = level - (blocks[0].meta?.indent || 0);
+        for (const block of blocks)
+          if (LIST_TYPES.has(block.type))
+            block.meta = {
+              ...block.meta,
+              indent: Math.max(0, Math.min(MAX_INDENT, (block.meta?.indent || 0) + shift)),
+            };
+        this.blocks.splice(this.indexOfBlock(last.id) + (side === 'after' ? 1 : 0), 0, ...blocks);
+      }
       this.snapshot();
-      this.onChange();
-    }
-    this.#clearDrop();
-    this.dragId = null;
-    this.focusedId = null;
-    this.#render();
+      root.dropFocusAndRender();
+    });
+  }
+
+  #endDrag() {
+    dragging = null;
+    this.root.#clearDrop();
+    for (const row of this.root.host.querySelectorAll('.blk-row--dragging')) row.classList.remove('blk-row--dragging');
   }
 
   #clearDrop() {
-    for (const r of this.host.querySelectorAll('.blk-row--drop-before, .blk-row--drop-after, .blk-row--dragging')) {
-      r.classList.remove('blk-row--drop-before', 'blk-row--drop-after', 'blk-row--dragging');
-    }
+    for (const side of ['before', 'after', 'beside'])
+      for (const row of this.host.querySelectorAll(`.blk-row--drop-${side}`))
+        row.classList.remove(`blk-row--drop-${side}`);
   }
 
   // === multi-block selection ==============================================
 
   #selectRangeTo(id) {
     this.syncFocused(); // don't lose the focused block's buffered text
-    const anchor = this._selectAnchor || this.focusedId || this.selectedId || id;
+    const held = [...this.nests].find(([, { kids }]) => kids.some((kid) => kid.isEditing()))?.[0];
+    const anchor = this._selectAnchor || this.focusedId || this.selectedId || this.titleId || held || id;
     const a = this.indexOfBlock(anchor);
     const b = this.indexOfBlock(id);
     if (a < 0 || b < 0) return;
@@ -2494,13 +2993,7 @@ export class BlockEditor {
     this._selectHead = id;
     const [lo, hi] = a <= b ? [a, b] : [b, a];
     this.selectedIds = new Set(this.blocks.slice(lo, hi + 1).map((x) => x.id));
-    this.focusedId = null;
-    this.selectedId = null;
-    this.#render();
-    // Move focus to the (focusable) host so Backspace/Delete/Copy/Cut/Escape reach
-    // #onKeydown — after a shift-click no contenteditable block holds focus.
-    this.host.focus({ preventScroll: true });
-    this.selectionMoved();
+    this.#showSelected(); // so Backspace, Delete, Copy, Cut and Escape reach #onKeydown
   }
 
   #multiSelectKeydown(e) {
@@ -2606,7 +3099,7 @@ export class BlockEditor {
   clearMultiSelect() {
     if (!this.selectedIds.size && !this._selectAnchor) return;
     this.#clearMultiSelectState();
-    this.#render();
+    this.#markRows();
   }
 
   // === undo / redo ========================================================
@@ -2617,6 +3110,8 @@ export class BlockEditor {
   // the user was in *before* each edit (first Ctrl+Z actually reverts).
   snapshot(coalesce = false) {
     this.sourceDirty = true;
+    if (this.parent) return this.parent.nestChanged(this, coalesce);
+    if (this.holding) return;
     const now = Date.now();
     if (coalesce && now - this.lastSnapshotAt < 500 && this.undoStack.length) {
       // fold rapid typing: advance the baseline but add no new undo step
@@ -2653,18 +3148,30 @@ export class BlockEditor {
     this.selectedId = null;
     this.#clearMultiSelectState(); // else a stale selection pins isEditing() true forever
     this.#render();
-    const at = blocks.findIndex(
-      (block, i) => before[i]?.id !== block.id || before[i].text !== block.text || before[i].type !== block.type,
-    );
-    const target = blocks[at < 0 ? blocks.length - 1 : at];
-    if (target && !NONTEXT.has(target.type) && target.type !== 'table') {
-      const old = before.find((block) => block.id === target.id)?.text ?? '';
-      let same = 0; // characters after the change
-      while (same < Math.min(old.length, target.text.length) && old.at(-1 - same) === target.text.at(-1 - same))
-        same += 1;
-      this.focusBlock(target.id, target.text.length - same);
-    }
+    this.#focusChange(before);
     this.onChange();
+  }
+
+  /** The caret where these blocks differ from what they were, however deep that is. */
+  #focusChange(before) {
+    const { blocks } = this;
+    const at = blocks.findIndex((block, i) => before[i]?.text !== block.text || before[i].type !== block.type);
+    const target = blocks[at < 0 ? blocks.length - 1 : at];
+    if (!target || NONTEXT.has(target.type) || target.type === 'table') return;
+    const was = before.find((block) => block.id === target.id) ?? (this.parent ? before[at] : null);
+    const inside = this.nests.get(target.id);
+    if (inside) {
+      const parts = (was && nestOf(was)?.parts) ?? [];
+      const kid = inside.kids.find((_, i) => parts[i] !== inside.nest.parts[i]);
+      if (kid) kid.#focusChange(openBlocks(parts[inside.kids.indexOf(kid)] ?? '', { inside: true }).blocks);
+      else this.focusBlock(target.id, 'start');
+      return;
+    }
+    const old = was?.text ?? '';
+    let same = 0; // characters after the change
+    while (same < Math.min(old.length, target.text.length) && old.at(-1 - same) === target.text.at(-1 - same))
+      same += 1;
+    this.focusBlock(target.id, target.text.length - same);
   }
 
   #redo() {

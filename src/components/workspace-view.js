@@ -289,8 +289,8 @@ export class WorkspaceView {
   focusTask(occurrence) {
     return this.activeEditor.focusTask(occurrence);
   }
-  findEntries() {
-    return this.activeEditor.findEntries();
+  findEntries(query) {
+    return this.activeEditor.findEntries(query);
   }
   getSourceMarkdown() {
     return this.activeEditor.getSourceMarkdown();

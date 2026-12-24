@@ -2,63 +2,12 @@
 // place, selection over several blocks, and byte-preserving saves. Runs in all three
 // engines, because selections and editing are where they differ.
 import { test, expect } from '@playwright/test';
-import { captureRuntimeErrors, devUrl } from './support/runtime.mjs';
+import { block, caret, markdown, mount, press, rows, seen, useEditorPage } from './support/editor-page.mjs';
 
 let page;
-let errors;
-
-test.beforeEach(async ({ browser }) => {
-  page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
-  errors = [];
-  captureRuntimeErrors(page, errors);
-  await page.goto(new URL('test/durability.html', devUrl()).href);
-  await page.evaluate(async () => {
-    const { BlockEditor } = await import('../src/components/block-editor.js');
-    const { loadMarkdownRenderer } = await import('../src/utils/markdown.js');
-    await loadMarkdownRenderer();
-    await import('../src/styles.css');
-    // Firefox ignores the clipboardData given to a ClipboardEvent it did not make itself.
-    window.clipboard = (type, data) => {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: data });
-      document.activeElement.dispatchEvent(event);
-    };
-    window.mount = (markdown) => {
-      window.editor?.destroy();
-      document.querySelector('main').innerHTML =
-        '<div class="editor" style="padding:40px"><div class="editor__blocks"></div></div>';
-      window.editor = new BlockEditor(document.querySelector('.editor__blocks'), {
-        initialMarkdown: markdown,
-        getTitles: () => ['Alpha', 'Beta'],
-      });
-    };
-  });
+useEditorPage((fresh) => {
+  page = fresh;
 });
-
-test.afterEach(async () => {
-  await page.close();
-  expect(errors).toEqual([]);
-});
-
-const mount = (markdown) => page.evaluate((text) => window.mount(text), markdown);
-const markdown = () => page.evaluate(() => window.editor.serialize());
-const block = (n) => page.locator('.blk-row').nth(n).locator('.blk').first();
-const rows = () => page.locator('.blk-row');
-/** Put the caret, or a selection, into block n at source offsets. */
-const caret = (n, start, end = start) =>
-  page.evaluate(
-    ([index, from, to]) => {
-      const { id } = window.editor.blocks[index];
-      window.editor.focusBlock(id, from);
-      window.editor.selectIn(id, from, to);
-    },
-    [n, start, end],
-  );
-const press = async (...keys) => {
-  for (const key of keys) await page.keyboard.press(key);
-};
-/** Text a reader sees in a block: hidden markers do not count. */
-const seen = (n) => block(n).evaluate((element) => element.innerText.trim());
 
 test('the block being edited shows its formatting and hides markers away from the caret', async () => {
   await mount('Some **bold** and *slanted* and `code` words\n\nNext');
