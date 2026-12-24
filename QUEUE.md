@@ -156,6 +156,44 @@
   - `done_when:` Golden corpus byte-identical, single-note save in a 5,000-note vault < 20 ms, backup and export round-trip.
   - `notes:` Decision (Dave, 2026-12-23 3:26 AM ET, "Phase 2 next"), then "Complete the phase thoroughly through deployment" (3:34 AM ET). Done: `e761bcf` on `main`, released as 1.5.0; `0453b13` restored a share image that the systembydave.com sync requires. Notes can be stored as blocks with permanent IDs and typed properties; Markdown projects back byte for byte. An existing vault converts only when its owner accepts, after a verified backup downloads; new vaults start on schema v7. Contract, failure cases and rollback rule: `docs/architecture/record_model_v7.md`. Evidence: the median save took 0.8 ms in Chromium, 1 ms in Firefox and 2 ms in WebKit, and the slowest took 6 ms for one save in 5,000 notes; backups restore with zero differences for v6 and v7 in every pairing; interruption, second window, legacy save and conflict review pass in Chromium, Firefox and WebKit. Precache stays under 290 KiB with about 1.0 KiB left, so Q-008 to Q-011 stay held. Rollback rule: any build put live must keep the schema v7 reader. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51303414263 . Zero Notion calls or writes.
 
+## Phase D — Editor core (Release 2.4)
+
+- [ ] **Q-017** — Inline formatting in place, format keys and toolbar
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-24T09:20:00Z`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check`
+  - `done_when:` Bold, italic, underline, strikethrough, code, highlight and links show in the block being edited, by key and by toolbar; the corpus and golden notes stay byte-identical after load, save and reload; an edit changes only its own block.
+  - `notes:` Source: ROADMAP.md Release 2.4. Dave, 2026-12-24: "Keep mine" (NoteForge's own editor, no outside editor components). Design: `docs/architecture/editor_core.md`.
+
+- [ ] **Q-018** — Select, type and format over several blocks
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-24T09:20:00Z`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check`
+  - `done_when:` Drag, Shift+arrow and Select All cover several blocks; typing, Backspace, Enter, paste, copy, cut and formatting act on the whole selection as one undo step, in Chromium, Firefox and WebKit.
+  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 6.
+
+- [ ] **Q-019** — Nested blocks and new blocks
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-24T09:20:00Z`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check`
+  - `done_when:` Lists, quotes, callouts and toggles hold children; columns, math, bookmark cards and synced blocks can be added and edited; all of it is Markdown an older build keeps byte for byte.
+  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 4. Depends on Q-017.
+
+- [ ] **Q-020** — Multi-block drag, move to page, copy link and block comments
+  - `status:` `claimed`
+  - `claimed_by:` `claude:cloud`
+  - `claimed_at:` `2026-12-24T09:20:00Z`
+  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `branch_or_pr:` `ci/check`
+  - `done_when:` Selected blocks move together by drag, can move to another note, and can carry a note to self.
+  - `notes:` Source: ROADMAP.md Release 2.4. Depends on Q-018.
+
 ## Held
 
 - [ ] **Q-015** — Delete leftover merged branches in noteforge

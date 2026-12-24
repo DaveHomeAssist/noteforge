@@ -1,7 +1,7 @@
 # NoteForge 2 Roadmap
 
 Owner: Dave Robertson
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 Baseline: `b387f3a`
 App version: 1.6.0
 Numbering: Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags
@@ -171,13 +171,13 @@ tag: v1.6.0
 
 ## Release 2.4: Editor core
 
-status: 🟣
+status: 🟡
 goal: Add inline formatting and nested blocks on the Phase 2 record model.
 
 ### Decision
 
 - [✅] **TipTap round-trip spike** — The report recommends against TipTap under the current budgets. <!-- evidence: bc8d0be docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md -->
-- [🟣] **Editor core choice** — Dave decides: evolve the current block editor, as the spike recommends, or keep the plan's TipTap choice.
+- [✅] **Editor core choice** — Build on NoteForge's own block editor, with no outside editor components (Dave, 2026-12-24: "Keep mine"). <!-- evidence: docs/roadmap/NOTEFORGE_2_ROADMAP.md docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md -->
 
 ### Editing
 

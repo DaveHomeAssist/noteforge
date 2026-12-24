@@ -159,10 +159,10 @@ Exit criteria: create a collection, add 500 pages, switch between six views unde
 
 Goal: a Notion-class editing surface with inline formatting and nested blocks on the Phase 2 record model.
 
-Decision: replace the hand-rolled raw/rendered canvas with **TipTap (ProseMirror)** and a custom NFM schema, parser, and serializer. Rationale: inline marks, nested nodes, collaboration bindings (`y-prosemirror`), and a mature extension ecosystem; the audit shows the current model cannot express marks or nesting without a rewrite anyway. Alternatives kept in the decision log: Lexical (smaller, less Markdown tooling), BlockNote (heavier, opinionated). A two-week spike at the start of Phase 3 validates the NFM round trip before this phase is committed.
+Decision (Dave, 2026-12-24, "Keep mine"): evolve NoteForge's own block editor and add no outside editor components. This replaces the plan's earlier choice of TipTap (ProseMirror). The [round-trip spike](TIPTAP_NFM_SPIKE_REPORT.md) showed why: TipTap added about 163 KiB gzip and kept 13 of 53 test notes byte-identical, while writing unchanged blocks back from their own source kept all 53. The design is in [the editor core note](../architecture/editor_core.md).
 
 Scope:
-- NFM schema: paragraph, heading 1–6, bullet/numbered/task lists with children, quote, callout with children, toggle with children, code (language, Shiki lazy), divider, image (caption, width), table (rich cells), date/due chips, math (KaTeX lazy), bookmark card, column layout (`::: columns` container convention), synced block (generalized transclusion), page/date/tag mentions, block IDs.
+- NFM schema: paragraph, heading 1–6, bullet/numbered/task lists with children, quote, callout with children, toggle with children, code (language, own highlighter), divider, image (caption, width), table (rich cells), date/due chips, math (own renderer, lazy), bookmark card, column layout (`::: columns` container convention), synced block (generalized transclusion), page/date/tag mentions, block IDs.
 - Inline marks: bold, italic, strikethrough, code, highlight, link, wikilink, underline.
 - Floating format toolbar, drag handle with multi-block selection, "turn into", duplicate, move to page, copy link.
 - Block comments as single-user annotations keyed by block ID (shared in Phase 8).
@@ -229,7 +229,7 @@ Exit criteria: a Notion export imports with pages, databases, and properties int
 | Phase 1 | Vanilla DOM + Zag vs framework for the shell | Vanilla + Zag now; revisit for Phase 3 if view code exceeds ~5k lines (Solid or Preact) |
 | Phase 2 | Per-note keys vs per-block keys | Per-note now; per-block when sync lands |
 | Phase 3 | Own view format vs Obsidian Bases | Own NFM format with a Bases adapter |
-| Phase 4 | TipTap vs Lexical vs extend hand-rolled | TipTap after a two-week spike proves the NFM round trip |
+| Phase 4 | TipTap vs Lexical vs extend hand-rolled | Decided 2026-12-24 (Dave): NoteForge's own block editor, no outside editor components |
 | Phase 7 | Local embeddings vs remote | Both, opt-in, default off |
 | Phase 8 | Relay hosting | Cloudflare Durable Objects first |
 | Phase 9 | Tauri vs Electron | Tauri |
@@ -238,7 +238,7 @@ Exit criteria: a Notion export imports with pages, databases, and properties int
 
 - Zero recurring cost through Phase 7 (static hosting, BYO AI keys).
 - Phase 8 relay: about US$5–10/month self-hosted; a Cloudflare free tier may cover one user.
-- Assets: none required (Lucide MIT, Inter/Geist OFL, TipTap MIT core).
+- Assets: none required (Lucide MIT, Inter/Geist OFL).
 - Time is the real cost: 32–42 weeks with parallel agent lanes.
 
 ## 8. First 10 working days (Phase 0 kickoff)

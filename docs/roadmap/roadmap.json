@@ -4,7 +4,7 @@
   "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/b387f3a\"><code>b387f3a</code></a>",
   "Claimable work": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/QUEUE.md\">QUEUE.md</a>",
   "Earlier program": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/SHIPPED_HISTORY.md\">shipped history</a>",
-  "Last updated": "2026-12-23",
+  "Last updated": "2026-12-24",
   "Numbering": "Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags",
   "Owner": "Dave Robertson",
   "Scope and requirements": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/NOTEFORGE_2_ROADMAP.md\">NoteForge 2 phased plan</a>"
@@ -1877,14 +1877,25 @@
        "title_html": "TipTap round-trip spike"
       },
       {
-       "body_html": "Dave decides: evolve the current block editor, as the spike recommends, or keep the plan's TipTap choice.",
+       "body_html": "Build on NoteForge's own block editor, with no outside editor components (Dave, 2026-12-24: \"Keep mine\").",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🟣",
-       "status_key": "decision",
-       "status_kind": "blocked",
-       "status_label": "Decision required",
+       "evidence": [
+        {
+         "kind": "doc",
+         "ref": "docs/roadmap/NOTEFORGE_2_ROADMAP.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/NOTEFORGE_2_ROADMAP.md"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/TIPTAP_NFM_SPIKE_REPORT.md"
+        }
+       ],
+       "status": "✅",
+       "status_key": "verified",
+       "status_kind": "closed",
+       "status_label": "Complete and verified",
        "title": "Editor core choice",
        "title_html": "Editor core choice"
       }
@@ -1983,14 +1994,14 @@
    "name_html": "Editor core",
    "notes_html": [],
    "progress": {
-    "closed": 1,
+    "closed": 2,
     "landed": 0,
     "total": 8
    },
-   "status": "🟣",
-   "status_key": "decision",
-   "status_kind": "blocked",
-   "status_label": "Decision required",
+   "status": "🟡",
+   "status_key": "attention",
+   "status_kind": "active",
+   "status_label": "Attention needed",
    "tag": "",
    "version": "2.4"
   },
