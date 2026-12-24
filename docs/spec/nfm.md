@@ -235,8 +235,8 @@ Example: `Important decision ^decision-abc123` → paragraph `text: "Important d
 - For a multi-line `quote` the suffix must end the last line.
 - `serialize` re-emits `text + " ^" + id` (no space when text is empty); the
   original separator (tab, multiple spaces) and trailing whitespace are normalized.
-- Ids are assigned only by the editor's Copy Block Link
-  (`block-editor.js:assignBlockId`, using `helpers.js:uid`, shape
+- Ids are assigned only by the editor, for Copy link, Copy as synced block and
+  comments (§23) (`block-editor.js:assignBlockId`, using `helpers.js:uid`, shape
   `<base36 time>-<6 chars>`, retried until unique in the note), never by parsers.
 - `resolveBlockId(md, "^id" | "id")` → `resolved` | `duplicate` | `missing` | `invalid`.
   `inspectBlockIds` lists occurrences and duplicates. Duplicates are never guessed.
@@ -279,7 +279,7 @@ Rules (`parseTaskDueText`, `extractTasks`; corpus `due-*`, `tasks-*`):
   serialize emits `- [ ] ` / `- [x] ` (so `*` and `[X]` normalize). The due
   token stays inside `text`; the block model does not interpret it.
 
-## 10. Callouts — `block-editor.js:parseCallout`, `#fillCallout`
+## 10. Callouts — `block-nest.js:nestOf`
 
 ```
 callout := quote whose text matches ^ "[!" kind "]" WS* body     ; /s flag: body spans lines
@@ -288,13 +288,14 @@ kind    := note | tip | info | important | warning | caution       ; case-insens
 
 Example: `> [!note] Title\n> body line` → block model `{ type: "quote", text: "[!note] Title\nbody line" }`; the editor renders a `.blk-callout` box with the kind's icon/label.
 
+- What stands in a callout or quote is a list of blocks in the editor (§21).
 - Callouts exist only in the block editor's rendered view. `blocks.js` treats
   them as ordinary `quote` blocks (corpus `callout-quote`), and
   `markdown.js:renderMarkdown` (export, transclusion) has no callout rule: they
   render as a `<blockquote>` containing the literal `[!note]`.
 - Unknown kinds render as plain quotes. The slash menu inserts `[!note] `.
 
-## 11. Toggles — `blocks.js:RE.detailsOpen`, the `<details>` branch of `parse`
+## 11. Toggles — `blocks.js:RE.detailsOpen`, the `<details>` branch of `parse`, `block-nest.js:nestOf`
 
 ```
 toggle-open  := ^ WS* "<details" ( WS attrs )? ">" WS* $      ; case-insensitive
@@ -308,6 +309,9 @@ Example: `<details>\n<summary>More</summary>\n\nHidden **body**\n\n</details>` �
 - An opener with content on the same line (`<details><summary>x</summary>`) is a
   single-line `raw` HTML block; the body then fragments and is not byte-preserved
   (corpus `toggle-not-recognized`). An unclosed toggle swallows to EOF.
+- The editor opens the title as a line of text and the rest as blocks (§21) when the
+  toggle has a plain `<summary>` on the line after the opener. Any other `<details>`
+  is edited as source.
 - Rendering: DOMPurify allows `details`, `summary`, and the `open` attribute (§16).
 
 ## 12. Tables — `blocks.js:splitTableRow`, `alignOf`, `escCell`, table branch of `parse`/`renderBlockToMd`
@@ -492,6 +496,76 @@ known differences are on purpose:
 - A one-column row such as `| - | - |` over `---` is read as text, not as a table
   with a different number of columns.
 - No extra `<br>` before the end of a quoted line.
+
+## 21. Blocks that hold blocks — `block-nest.js`
+
+| Block | In the note | Inside |
+|---|---|---|
+| Callout | `> [!tip] …` (§10) | the quoted lines after the `[!tip]` mark |
+| Quote | `> …` with more than one plain paragraph | the quoted lines |
+| Toggle | `<details>` (§11) | the lines after `<summary>` |
+| Columns | see below | the lines of each column |
+| Under a list item | lines indented to the text of the item (2 spaces, or the width of `1. `) | those lines without the indent |
+
+```
+::: columns
+
+::: column
+
+Left
+
+::: column
+
+Right
+
+:::
+```
+
+- The inside is Markdown again, so blocks nest as deep as the text says.
+- Storage does not know nested blocks. `blocks.js:parse` reads columns and the lines
+  under a list item as flat blocks, as it did before; `foldBlocks` joins them for the
+  editor only. A version without this section shows the same text and keeps its bytes.
+- A block whose inside did not change keeps its own bytes. A changed inside is written
+  with the marks of its container and one blank line at each end.
+- A `<details>` tag typed without its partner inside a container is written as
+  `&lt;details>`, because it would end or swallow the container.
+- `^id` works on blocks at the top level of a note only (§7).
+- Reading view and export draw columns side by side (`markdown-html.js`). An
+  application that does not know them shows the `:::` lines as text.
+
+## 22. Math and bookmarks — `math.js`, `markdown-html.js:wholeHtml`
+
+```
+math      := a code fence with the language "math", or a paragraph that is only $$ … $$
+bookmark  := a paragraph "[" title "](" http-address ' "bookmark")' ( NL description )?
+```
+
+- `$` inside a sentence is text, so prices stay prices.
+- A formula is written in a part of LaTeX and drawn as MathML, with no outside code or
+  fonts. It covers letters and operators, `^`, `_`, `\frac`, `\binom`, `\sqrt[n]{}`,
+  sums, products and integrals with limits, function names, accents, `\text{}`,
+  `\left … \right`, the fonts `\mathbf`, `\mathbb`, `\mathcal`, `\mathfrak`, and the
+  environments `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`,
+  `aligned`, `align` and `array`. The tables at the top of `math.js` are the full list.
+- An unknown command shows as its own name in red. It never stops the rest.
+- A bookmark is an ordinary link everywhere else. NoteForge fetches nothing from the
+  address: the title and description are what the note says.
+
+## 23. Comments — `block-comments.js`
+
+```
+comment := "<!-- comment ^" id " " time ": " text " -->"      ; one line each, at the end of the note
+time    := YYYY "-" MM "-" DD "T" hh ":" mm ":" ss "Z"
+```
+
+- The id names a block of the same note (§7). In `text`, `&` is `&amp;`, a line break is
+  `&#10;`, and a `-` before `-` or `>` is `&#45;`.
+- Only an unbroken run of such lines at the very end counts. Anything else that starts
+  with `<!-- comment` is a raw HTML block, as before.
+- The editor shows them on their block and never as blocks. When a block is deleted its
+  comments stay and are listed below the note.
+- Comments are part of the note's text. They go along in backups, folder sync, Markdown
+  export and search. The reading view and HTML export do not show them.
 
 ## Appendix A — corpus format
 
