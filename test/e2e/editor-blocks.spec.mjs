@@ -118,7 +118,7 @@ test('a synced block is edited where it is shown, and changes its original', asy
   await open('![[There#^abc]]\n\nend', '# Top\r\n\r\n- one\r\n- shared text ^abc\r\n\r\nlast\r\n');
   await expect(page.locator('.transclusion__body')).toContainText('shared text');
   await page.getByRole('button', { name: 'Edit synced block' }).click();
-  await expect(page.locator('.blk-synced')).toBeVisible();
+  await expect(page.locator('.blk-synced .blk')).toBeFocused();
   await page.keyboard.type(' and more');
   await page.locator('.blk', { hasText: 'end' }).last().click();
   await expect(page.locator('.blk-synced')).toHaveCount(0);
@@ -135,6 +135,7 @@ test('a block can be copied as a synced block of the same note', async () => {
   expect(copied).toMatch(/^!\[\[Here#\^[\w-]+\]\]$/);
   await page.evaluate((text) => window.editor.applyMarkdown(`${window.editor.serialize().trim()}\n\n${text}`), copied);
   await page.getByRole('button', { name: 'Edit synced block' }).click();
+  await expect(page.locator('.blk-synced .blk')).toBeFocused();
   await page.keyboard.type('!');
   await press('Escape');
   await expect(page.locator('.transclusion__body')).toContainText('original!');
