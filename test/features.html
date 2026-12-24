@@ -155,7 +155,7 @@
       blk.getAttribute('aria-controls') === menu.id && !!blk.getAttribute('aria-label'));
     check('slash options are grouped as Text, Lists, Insert',
       [...menu.querySelectorAll('[role="group"]')].map((g) => document.getElementById(g.getAttribute('aria-labelledby'))?.textContent).join() === 'Text,Lists,Insert');
-    check('every slash option has an icon', options.length === 17 && options.every((o) => o.querySelector('svg.icon use')));
+    check('every slash option has an icon', options.length === 21 && options.every((o) => o.querySelector('svg.icon use')));
     check('exactly one option is selected', selected() === 'Text');
     key(blk, 'ArrowDown');
     check('ArrowDown selects the next option without rebuilding the list', selected() === 'Heading 1' && menu.querySelector('[role="option"]') === options[0]);
@@ -383,9 +383,9 @@
     const dt = new DataTransfer();
     handle.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true }));
     const rect = targetRow.getBoundingClientRect();
-    const dropY = rect.top + rect.height - 1; // drop AFTER target
-    targetRow.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, clientY: dropY, cancelable: true }));
-    targetRow.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, clientY: dropY, cancelable: true }));
+    const at = { clientX: rect.left + 40, clientY: rect.top + rect.height - 1 }; // drop AFTER target
+    targetRow.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, ...at, cancelable: true }));
+    targetRow.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, ...at, cancelable: true }));
     check('drag reorder moves block', be.serialize() === 'second\n\nfirst');
   });
 

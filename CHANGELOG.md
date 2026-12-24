@@ -13,8 +13,7 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 - Blocks inside blocks. Lists, quotes, callouts, toggles and columns hold any other
   block, as deep as you like. Tab puts a block under the list item above it, and
   Shift+Tab takes it out. ([Rules](docs/spec/nfm.md))
-- Columns, from the slash menu or by dropping a block at the left or right edge of
-  another.
+- Columns, from the slash menu or by dropping a block at the right edge of another.
 - Math blocks, drawn while you type. NoteForge draws them with its own code.
 - Bookmarks: a link shown with its title, a description and the site.
 - Synced blocks. "Copy as synced block" shows the same block in other places, and Edit
