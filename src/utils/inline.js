@@ -61,14 +61,14 @@ function destination(source, index) {
   if (i > before && /["'(]/.test(source[i] ?? '')) {
     const match = at(/"((?:\\.|[^\\"])*)"|'((?:\\.|[^\\'])*)'|\(((?:\\.|[^\\()])*)\)/y, source, i);
     if (!match) return null;
-    title = unescape(match[1] ?? match[2] ?? match[3]);
+    title = unescaped(match[1] ?? match[2] ?? match[3]);
     i += match[0].length;
     skip();
   }
-  return source[i] === ')' ? { href: unescape(href), title, end: i + 1 } : null;
+  return source[i] === ')' ? { href: unescaped(href), title, end: i + 1 } : null;
 }
 
-const unescape = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+const unescaped = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 
 /** A bare address keeps neither the sentence's punctuation nor its closing bracket. */
 function trimUrl(raw) {
