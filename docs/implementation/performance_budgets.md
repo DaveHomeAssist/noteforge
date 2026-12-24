@@ -73,6 +73,7 @@ over. CI runs it after every build on Node 22 and 24.
 | 2026-12-23 | Record model (schema v7), build target es2022, shared chunks grouped; caps unchanged. The SVG share image stays in `public/` because the systembydave.com sync requires it (392 B) | 74.7 KiB | 18.4 KiB | 37.3 KiB | 295,911 B |
 | 2026-12-23 | Collections complete (1.6.0): dialogs and startup services grouped by route, which saves about 11 KiB | 77.0 KiB | 15.7 KiB | 37.3 KiB | 316,135 B |
 | 2026-12-24 | Editor core, first part (1.7.0): formatting in place, toolbar, selection over blocks. NoteForge's own renderer replaces `marked`; caps unchanged | 90.6 KiB | 15.7 KiB | 37.3 KiB | 305.3 KiB |
+| 2026-12-24 | Editor core, second part (1.8.0): nested blocks, columns, math, bookmarks, synced blocks, comments. NoteForge's own property reader replaces `yaml`; the format commands leave the shell and are counted in the properties route; caps unchanged | 97.7 KiB | 15.7 KiB | 24.6 KiB | 299.1 KiB |
 
 The session-state change adds no dependencies and does not raise any limit.
 Its build remains blocked by the existing shell/precache budgets. It separates
