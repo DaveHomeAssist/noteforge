@@ -50,7 +50,7 @@ const contained = (text) =>
 /** Text without its outer blank lines, and those lines. */
 function trimLines(text) {
   const inner = text.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '');
-  if (!inner.trim()) return { lead: '\n', inner: '', tail: '\n' };
+  if (!inner.trim()) return { lead: '\n', inner: '', tail: '\n\n' };
   const at = text.indexOf(inner);
   return { lead: text.slice(0, at), inner, tail: text.slice(at + inner.length) };
 }

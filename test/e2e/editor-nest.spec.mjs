@@ -112,7 +112,7 @@ test('numbers go on past what stands under an item', async () => {
 test('columns: insert, type in each, drag a block across, and take apart', async () => {
   await mount('');
   await caret(0, 0);
-  await type('/2 col');
+  await type('/columns');
   await press('Enter');
   await type('left');
   await press('ArrowDown');
