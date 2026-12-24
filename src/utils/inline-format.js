@@ -116,7 +116,7 @@ function stretches(tokens, start, end) {
 
 function remove(source, tokens, start, end, kind) {
   const edits = [];
-  let [from, to] = [start, end];
+  const [from, to] = [start, end];
   for (const token of touching(tokens, kind, start, end)) {
     const open = source.slice(token.start, token.from);
     const close = source.slice(token.to, token.end);

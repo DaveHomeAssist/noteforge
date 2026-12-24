@@ -140,15 +140,16 @@ function assignIds(blocks, previous, newId) {
  * IDs across the edit, and unchanged frontmatter keeps its typed properties.
  * Changed frontmatter comes back without `props`; type it before storing it.
  * @param {string} markdown
- * @param {{prev?: NoteRecord|null, newId?: () => string}} [options]
+ * @param {{prev?: NoteRecord|null, newId?: () => string, inside?: boolean}} [options]
+ * `inside` is for text from inside a block, where `---` is only a divider.
  * @returns {NoteRecord}
  */
-export function parseRecord(markdown, { prev = null, newId = randomId } = {}) {
+export function parseRecord(markdown, { prev = null, newId = randomId, inside = false } = {}) {
   const split = splitFrontmatterSource(markdown);
-  const body = split.body;
+  const body = inside ? markdown : split.body;
   /** @type {NoteRecord} */
   const record = { v: RECORD_VERSION, blocks: [] };
-  if (split.hasFrontmatter) {
+  if (split.hasFrontmatter && !inside) {
     const src = split.source.slice(0, split.bodyStart);
     record.front = prev?.front?.src === src ? structuredClone(prev.front) : { src };
   }
@@ -187,18 +188,22 @@ export function parseRecord(markdown, { prev = null, newId = randomId } = {}) {
   return record;
 }
 
+/** The source of every block, and the space before it.
+ * @param {NoteRecord} record */
+export function projectParts({ blocks, eol = '\n' }) {
+  const styled = (text) => (eol === '\n' ? text : text.replaceAll('\n', eol));
+  const numbers = numberedLabels(blocks);
+  return blocks.map((block, index) => ({
+    gap: block.gap ?? styled(defaultGap(blocks[index - 1], block)),
+    text: block.raw ?? styled(renderBlockToMd(block, numbers)),
+  }));
+}
+
 /** Record -> Markdown, byte for byte what parseRecord() read.
  * @param {NoteRecord} record */
 export function projectRecord(record) {
-  const { blocks, eol = '\n' } = record;
-  const styled = (text) => (eol === '\n' ? text : text.replaceAll('\n', eol));
-  const numbers = numberedLabels(blocks);
-  let out = record.front?.src ?? '';
-  blocks.forEach((block, index) => {
-    out += block.gap ?? styled(defaultGap(blocks[index - 1], block));
-    out += block.raw ?? styled(renderBlockToMd(block, numbers));
-  });
-  return out + (record.tail ?? '');
+  const body = projectParts(record).map(({ gap, text }) => gap + text);
+  return (record.front?.src ?? '') + body.join('') + (record.tail ?? '');
 }
 
 /** Find a block by the anchor written in the note, else by its permanent ID. */

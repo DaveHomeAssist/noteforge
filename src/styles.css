@@ -1155,6 +1155,9 @@ mark {
 .blk-row--drop-after {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+.blk-row--drop-beside {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
 
 .blk-gutter {
   flex: 0 0 auto;
@@ -1168,8 +1171,19 @@ mark {
   -webkit-user-select: none;
   user-select: none;
 }
-.blk-row:hover .blk-gutter {
+.blk-row:hover > .blk-gutter {
   opacity: 1;
+}
+/* Inside another block the handles hang to the left of the text and take no room. */
+.blk-nest .blk-gutter {
+  position: absolute;
+  right: 100%;
+  background: var(--bg-elev);
+  border-radius: 4px;
+}
+.blk-row:has(.blk-nest .blk-row:hover) > .blk-gutter {
+  opacity: 0;
+  pointer-events: none;
 }
 .blk-add,
 .blk-handle {
@@ -1284,21 +1298,21 @@ mark {
 
 /* Per-type styling — applied in BOTH raw and rendered states (keyed on the row
    type, not the raw flag) so the focus/blur swap causes no layout jump. */
-.blk-row[data-type="heading"] .blk {
+.blk-row[data-type="heading"] > .blk {
   font-weight: 700;
   line-height: 1.3;
 }
-.blk-row[data-level="1"] .blk {
+.blk-row[data-level="1"] > .blk {
   font-size: 1.6em;
 }
-.blk-row[data-level="2"] .blk {
+.blk-row[data-level="2"] > .blk {
   font-size: 1.35em;
 }
-.blk-row[data-level="3"] .blk {
+.blk-row[data-level="3"] > .blk {
   font-size: 1.15em;
 }
 
-.blk-row[data-type="quote"] .blk {
+.blk-row[data-type="quote"] > .blk {
   border-left: 3px solid var(--border-strong);
   padding-left: 0.8em;
   color: var(--text-muted);
@@ -1396,7 +1410,7 @@ mark {
 .blk--callout-important .blk-callout {
   border-left-color: var(--color-callout-note);
 }
-.blk-row[data-type="code"] .blk {
+.blk-row[data-type="code"] > .blk {
   font-family: var(--mono);
   font-size: 0.9em;
   background: var(--bg-sunken);
@@ -1460,25 +1474,100 @@ mark {
   border-color: var(--border-strong);
 }
 
-/* --- toggle / collapsible (rendered from a raw <details> block) ---------- */
-.blk-row[data-type="raw"] details {
-  border-left: 3px solid var(--border-strong);
-  padding: 2px 0 2px 12px;
-  margin: 2px 0;
+/* --- blocks that hold blocks ---------------------------------------------- */
+.blk--nest {
+  white-space: normal;
 }
-.blk-row[data-type="raw"] details > summary {
+.blk-nest {
+  outline: none;
+  min-width: 0;
+}
+.blk-callout__kind {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  appearance: none;
+}
+.blk-callout__kind option {
+  color: var(--text);
+  background: var(--bg-elev);
+}
+.blk-callout__kind:hover {
+  text-decoration: underline;
+}
+.blk-toggle {
+  display: grid;
+  grid-template-columns: 1.6em 1fr;
+}
+.blk-toggle__arrow {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.65em;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.blk-toggle__arrow:hover {
+  color: var(--text);
+  background: var(--bg-sunken);
+}
+.blk-toggle__arrow .icon {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--duration-fast) var(--ease-enter);
+}
+.blk-toggle.is-open > .blk-toggle__arrow .icon {
+  transform: rotate(90deg);
+}
+.blk-toggle__title {
+  min-height: 1.65em;
+  line-height: 1.65;
+  font-weight: 600;
+  outline: none;
+}
+.blk-toggle__title:empty::before {
+  content: "Toggle";
+  color: var(--text-muted);
+}
+.blk-toggle > .blk-nest {
+  grid-column: 2;
+}
+.blk-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2em;
+}
+@media (max-width: 640px) {
+  .blk-columns {
+    grid-auto-flow: row;
+    gap: 0.5em;
+  }
+}
+/* A toggle whose title holds HTML stays the browser's own. */
+.blk-row[data-type="raw"] summary {
   cursor: pointer;
   font-weight: 600;
-  list-style-position: outside;
 }
-.blk-row[data-type="raw"] details[open] > summary {
-  margin-bottom: 4px;
+.blk-row[data-nest="under"] {
+  padding-left: 1.5em;
+}
+.blk-row[data-nest="under"] > .blk-gutter > * {
+  visibility: hidden;
 }
 
 .blk-row[data-type="divider"] {
   padding: 6px 0;
 }
-.blk-row[data-type="divider"] .blk {
+.blk-row[data-type="divider"] > .blk {
   cursor: pointer;
 }
 .blk-row[data-type="divider"] hr {
@@ -1488,7 +1577,7 @@ mark {
 }
 
 /* date block */
-.blk-row[data-type="date"] .blk {
+.blk-row[data-type="date"] > .blk {
   cursor: default;
 }
 .blk-date {

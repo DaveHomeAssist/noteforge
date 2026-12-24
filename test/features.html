@@ -1185,8 +1185,8 @@
       /#i-triangle-alert$/.test(box.querySelector('.blk-callout__head svg.icon use')?.getAttribute('href') || '') &&
       !/[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/u.test(box.querySelector('.blk-callout__head').textContent));
     check('callout round-trips as a blockquote', be.serialize() === '> [!warning] be careful');
-    const blk = be.host.querySelector('.blk-row[data-type="quote"] .blk'); blk.focus();
-    check('focused callout shows raw markdown', blk.textContent.includes('[!warning]'));
+    const blk = be.host.querySelector('.blk-callout__body .blk'); blk.focus();
+    check('focused callout edits its text, not its source', blk.textContent === 'be careful');
   });
 
   section('slash menu: callout + table inserters', () => {
@@ -1567,8 +1567,8 @@
   section('toggle: a details block renders as a collapsible', () => {
     const be = mkBE('<details>\n<summary>More</summary>\n\nhidden body\n\n</details>');
     const row = be.host.querySelector('.blk-row[data-type="raw"]');
-    check('renders a <details>', !!row?.querySelector('details'));
-    check('renders a <summary>', /More/.test(row?.querySelector('summary')?.textContent || ''));
+    check('renders a toggle', !!row?.querySelector('.blk-toggle__arrow[aria-expanded="false"]'));
+    check('renders its title', row?.querySelector('.blk-toggle__title')?.textContent === 'More');
     check('toggle round-trips through serialize', /<details>/.test(be.serialize()) && /<\/details>/.test(be.serialize()));
   });
 
@@ -1577,7 +1577,6 @@
     const blk = be.host.querySelector('.blk'); blk.focus();
     type(blk, '/toggle');
     key(blk, 'Enter');
-    // Focused block shows raw source; blur it to render the details.
     be.serialize();
     check('slash "toggle" scaffolds a <details> source', /<details>/.test(be.serialize()));
   });

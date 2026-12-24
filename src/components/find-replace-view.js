@@ -215,7 +215,7 @@ export class FindReplaceView {
 
   #editableMatches() {
     const matches = [];
-    for (const entry of this.editor.findEntries()) {
+    for (const entry of this.editor.findEntries(this.els.find.value)) {
       for (const match of findLiteralMatches(entry.text, this.els.find.value, this.#options()))
         matches.push({ ...match, blockId: entry.id });
     }

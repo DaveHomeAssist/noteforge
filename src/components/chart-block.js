@@ -156,12 +156,10 @@ function line(points, width) {
   return s(
     'svg',
     { width, height, 'aria-hidden': 'true' },
-    scale
-      .map((v) => [
-        s('line', { class: 'nf-chart__grid', x1: box.left, x2: width - box.right, y1: y(v), y2: y(v) }),
-        s('text', { x: box.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, number(v)),
-      ])
-      .flat(),
+    scale.flatMap((v) => [
+      s('line', { class: 'nf-chart__grid', x1: box.left, x2: width - box.right, y1: y(v), y2: y(v) }),
+      s('text', { x: box.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, number(v)),
+    ]),
     s('path', { class: 'nf-chart__line', d }),
     points.map((p, i) =>
       s(

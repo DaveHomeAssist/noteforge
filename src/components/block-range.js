@@ -41,8 +41,8 @@ export class BlockRange {
     const editor = this.editor;
     const at = node?.nodeType === 1 ? (node.childNodes[offset] ?? node) : node;
     const element = at?.nodeType === 1 ? at : at?.parentElement;
-    const row = element?.closest?.('.blk-row');
-    if (!row || row.parentElement !== editor.host) return null;
+    const row = editor.ownRow(element);
+    if (!row) return null;
     const index = editor.indexOfBlock(row.dataset.id);
     const block = editor.blocks[index];
     if (!block) return null;
@@ -145,8 +145,10 @@ export class BlockRange {
     if (!(event.buttons & 1)) return this.#onRelease();
     const { editor, press } = this;
     if (!this.active) {
-      const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('.blk-row');
-      if (!row || row.parentElement !== editor.host || row.dataset.id === press.id) return;
+      const over = document.elementFromPoint(event.clientX, event.clientY);
+      const row = editor.ownRow(over);
+      if (!row) return void this.#beyond(over);
+      if (row.dataset.id === press.id) return;
       const content = editor.contentOf(press.id);
       const selection = window.getSelection();
       if (!content?.contains(selection.anchorNode)) return;
@@ -158,6 +160,17 @@ export class BlockRange {
     event.preventDefault();
     const { anchorNode, anchorOffset } = window.getSelection();
     window.getSelection().setBaseAndExtent(anchorNode, anchorOffset, spot.node, spot.offset);
+  }
+
+  /** The drag left the block that holds this editor: whole blocks around it are meant. */
+  #beyond(over) {
+    let { editor } = this;
+    while (editor.parent && !editor.host.contains(over)) {
+      const { id } = editor.parentBlock;
+      editor = editor.parent;
+      const row = editor.ownRow(over);
+      if (row) return editor.selectSpan(id, row.dataset.id);
+    }
   }
 
   #onRelease() {
