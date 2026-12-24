@@ -147,7 +147,11 @@ export class BlockRange {
     if (!this.active) {
       const over = document.elementFromPoint(event.clientX, event.clientY);
       const row = editor.ownRow(over);
-      if (!row) return void this.#beyond(over);
+      if (!row) {
+        // WebKit would go on with its own text selection and take the focus back.
+        if (this.#beyond(over)) event.preventDefault();
+        return;
+      }
       if (row.dataset.id === press.id) return;
       const content = editor.contentOf(press.id);
       const selection = window.getSelection();
@@ -169,8 +173,11 @@ export class BlockRange {
       const { id } = editor.parentBlock;
       editor = editor.parent;
       const row = editor.ownRow(over);
-      if (row) return editor.selectSpan(id, row.dataset.id);
+      if (!row) continue;
+      editor.selectSpan(id, row.dataset.id);
+      return true;
     }
+    return false;
   }
 
   #onRelease() {
