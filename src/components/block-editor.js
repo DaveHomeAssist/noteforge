@@ -930,10 +930,16 @@ export class BlockEditor {
   }
 
   #select(content, start, end) {
-    openMarks(content, start, end); // a hidden marker cannot hold the caret
+    this.#reveal(content, start, end); // a hidden marker cannot hold the caret
     const from = textPosition(content, start);
     const to = end === start ? from : textPosition(content, end);
     window.getSelection().setBaseAndExtent(from.node, from.offset, to.node, to.offset);
+  }
+
+  /** Show the markers around the selection. Not while the mouse is down: the text would
+   * move away from under the pointer, and the caret would land somewhere else. */
+  #reveal(content, start, end) {
+    if (!this.range.press) openMarks(content, start, end);
   }
 
   /** Select source offsets [start, end) in the block that has focus. */
@@ -1434,7 +1440,7 @@ export class BlockEditor {
     const content = this.focusedId && this.contentOf(this.focusedId);
     if (content?.contains(window.getSelection().anchorNode)) {
       const { start, end } = this.#selection(content);
-      openMarks(content, start, end);
+      this.#reveal(content, start, end);
     }
     const chosen = this.canFormat() && (this.range.active || this.selectedIds.size || !this.#selectionCollapsed());
     if (chosen && this.host.contains(document.activeElement)) {

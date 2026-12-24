@@ -1228,6 +1228,8 @@
     check('selection active + isEditing true before undo', be.host.querySelectorAll('.blk-row--selected').length >= 1 && be.isEditing());
     be.host.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
     check('undo clears the selection', be.host.querySelectorAll('.blk-row--selected').length === 0);
+    // Undo puts the caret back where the change was, so leave the block first.
+    document.activeElement?.blur();
     check('isEditing() no longer pinned true after undo', be.isEditing() === false);
   });
 

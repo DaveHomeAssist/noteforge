@@ -48,7 +48,7 @@ const shape = (node) =>
     .map((child) =>
       child.nodeType === 3
         ? child.data
-        : `<${child.localName}.${child.className.replace(' is-open', '')}>${shape(child)}</>`,
+        : `<${child.localName}.${child.classList.value.replace(' is-open', '')}>${shape(child)}</>`,
     )
     .join('');
 

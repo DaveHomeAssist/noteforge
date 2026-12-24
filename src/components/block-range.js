@@ -162,7 +162,7 @@ export class BlockRange {
 
   #onRelease() {
     this.#stopTracking();
-    if (!this.active) return;
+    if (!this.active) return this.editor.selectionMoved?.();
     const ends = this.ends();
     if (ends && ends.start.block === ends.end.block)
       this.#collapseInto(this.anchor.block, this.anchor.offset, this.focus.offset);
