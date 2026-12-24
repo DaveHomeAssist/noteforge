@@ -14,7 +14,8 @@ export function useEditorPage(assign) {
     captureRuntimeErrors(page, errors);
     await page.goto(new URL('test/durability.html', devUrl()).href);
     await page.evaluate(async () => {
-      const { BlockEditor } = await import('../src/components/block-editor.js');
+      const { BlockEditor, loadFormats } = await import('../src/components/block-editor.js');
+      await loadFormats();
       const { loadMarkdownRenderer } = await import('../src/utils/markdown.js');
       await loadMarkdownRenderer();
       await import('../src/styles.css');

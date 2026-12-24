@@ -4,6 +4,7 @@
 
 import { escapeHtml } from './helpers.js';
 import { inlineTokens, shownText } from './inline.js';
+import { columnsAt } from './block-nest.js';
 
 const encode = (href) => {
   try {
@@ -15,6 +16,23 @@ const encode = (href) => {
 const attribute = (name, value) => (value ? ` ${name}="${escapeHtml(value)}"` : '');
 const plain = (tokens, source) =>
   tokens.map((token) => (token.children ? plain(token.children, source) : shownText(token, source))).join('');
+
+const BOOKMARK = /^\[((?:\\.|[^\\\]])*)\]\((https?:\/\/[^\s()]+) "bookmark"\)(?:\n([\s\S]*))?$/;
+const FORMULA = /^\$\$([\s\S]+?)\$\$$/;
+
+/** A paragraph that is more than text: a formula or a bookmark. Null for every other.
+ * `math` draws a formula once its code is loaded. */
+export function wholeHtml(text, { math = null } = {}) {
+  const formula = math && FORMULA.exec(text);
+  if (formula) return math(formula[1].trim());
+  const bookmark = BOOKMARK.exec(text);
+  if (!bookmark) return null;
+  const [, title, href, about = ''] = bookmark;
+  const host = href.replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/.*$/, '');
+  return `<a class="bookmark" href="${escapeHtml(encode(href) ?? '')}"><strong>${escapeHtml(plain(inlineTokens(title), title) || host)}</strong>${
+    about && `<span>${escapeHtml(plain(inlineTokens(about), about))}</span>`
+  }<small>${escapeHtml(host)}</small></a>`;
+}
 
 /** Inline tokens -> HTML. `wiki` draws a wikilink or embed. */
 export function inlineHtml(tokens, source, options = {}) {
@@ -149,7 +167,18 @@ function render(lines, context, { tight = false } = {}) {
       i += 1;
       const language = fence[3].trim().split(/\s/)[0];
       const text = code.join('\n');
+      if (language === 'math' && context.math) {
+        out += `${context.math(text)}\n`;
+        continue;
+      }
       out += `<pre><code${attribute('class', language && `language-${language}`)}>${escapeHtml(text)}${text ? '\n' : ''}</code></pre>\n`;
+      continue;
+    }
+    const columns = columnsAt(lines, i);
+    if (columns) {
+      const inside = columns.parts.map((part) => `<div>\n${render(part, context)}</div>\n`).join('');
+      out += `<div class="columns">\n${inside}</div>\n`;
+      i = columns.end;
       continue;
     }
     if (RULE.test(line)) {
@@ -217,6 +246,11 @@ function render(lines, context, { tight = false } = {}) {
       }
       if (interrupts(lines[i]) || tableAt(lines, i)) break;
       text.push(lines[i].replace(/^[ \t]+/, ''));
+    }
+    const whole = !level && wholeHtml(text.join('\n').trimEnd(), context);
+    if (whole) {
+      out += `${whole}\n`;
+      continue;
     }
     const html = inline(text.join('\n').trimEnd());
     out += level ? `<h${level}>${html}</h${level}>\n` : tight ? html : `<p>${html}</p>\n`;

@@ -20,6 +20,23 @@ export function resolveBlockId(markdown, requestedId) {
     : { status: matches.length ? 'duplicate' : 'missing', id, block: null, matches };
 }
 
+/** `markdown` with the block `^id` replaced by `next`, which keeps the ID. Null when it cannot be found. */
+export function replaceBlock(markdown, requestedId, next) {
+  const id = String(requestedId ?? '').replace(/^\^/, '');
+  const spans = [];
+  const at = parse(markdown, spans).findIndex((block) => block.meta?.blockId === id);
+  if (at < 0) return null;
+  const blocks = parse(next);
+  const owner = blocks.find(blockSupportsId);
+  if (!owner) return null;
+  owner.meta = { ...owner.meta, blockId: id };
+  const lines = markdown.split(/(?<=\r\n|\r(?!\n)|\n)/);
+  const [first, after] = spans[at];
+  const end = /[\r\n]*$/.exec(lines[after - 1])[0];
+  const eol = /\r\n?|\n/.exec(markdown)?.[0] ?? '\n';
+  return lines.toSpliced(first, after - first, serialize(blocks).replace(/\n/g, eol) + end).join('');
+}
+
 export function inspectBlockIds(markdown) {
   const occurrences = [];
   const byId = new Map();

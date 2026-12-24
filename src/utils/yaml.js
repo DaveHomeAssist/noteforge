@@ -603,6 +603,7 @@ function scalar(value, { style = '', indent = '', key = false } = {}) {
           ? '-.inf'
           : '.inf';
   if (typeof value !== 'string') return String(value);
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: YAML allows control characters only as escapes
   if (/[\0-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\ufeff\ud800-\udfff]/u.test(value)) return inDouble(value);
   if (value.includes('\n')) {
     // Several line ends at the close would mix with the blank lines around the property.

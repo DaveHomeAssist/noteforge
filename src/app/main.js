@@ -1098,7 +1098,11 @@ class App {
   #ensurePhase5() {
     if (this.phase5Ready) return this.phase5Ready;
     if (this.phase5) return Promise.resolve(this.phase5);
-    this.phase5Ready = Promise.all([import('./phase5.js'), this.#ensureRecovery()])
+    this.phase5Ready = Promise.all([
+      import('./phase5.js'),
+      this.#ensureRecovery(),
+      import('../components/block-extras.css'),
+    ])
       .then(async ([{ Phase5Controller }]) => {
         this.phase5 = new Phase5Controller({
           refreshPreview: () => this.#refreshMutationPreview(),

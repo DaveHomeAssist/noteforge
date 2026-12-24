@@ -1,6 +1,7 @@
 import { Note, normalizeAliases } from '../core/note.js';
 import { createBlockEditorPhase5Enhancer } from '../components/block-editor-phase5.js';
-import { setTransclusionRenderer } from '../utils/markdown.js';
+import { setMathRenderer, setTransclusionRenderer } from '../utils/markdown.js';
+import { mathHtml } from '../utils/math.js';
 import { createTransclusionRenderer } from '../utils/transclusion.js';
 import {
   FRONTMATTER_MIGRATION_VERSION,
@@ -62,6 +63,7 @@ export class Phase5Controller {
     this.pendingReset = false;
     this.unsubscribe = db.subscribe((_database, noteIds) => this.#scheduleDerivedRefresh(noteIds));
     setTransclusionRenderer(createTransclusionRenderer());
+    setMathRenderer(mathHtml);
     editor?.enablePhase5?.(createBlockEditorPhase5Enhancer());
     this.ready = this.reconcileAliases();
     // Collections: sidebar list and the editor's "Open as collection" button (lazy chunk).

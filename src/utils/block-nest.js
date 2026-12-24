@@ -86,6 +86,19 @@ function readColumns(text) {
   return code || !parts.length ? null : parts;
 }
 
+/** Columns that start on line `at`: the lines of each, and the line after the last. */
+export function columnsAt(lines, at) {
+  if (!COLUMNS.test(lines[at])) return null;
+  let code = false;
+  for (let end = at + 1; end < lines.length; end += 1) {
+    if (FENCE.test(lines[end])) code = !code;
+    if (code || !CLOSE.test(lines[end])) continue;
+    const parts = readColumns(lines.slice(at, end + 1).join('\n'));
+    return parts && { parts: parts.map((part) => part.lines), end: end + 1 };
+  }
+  return null;
+}
+
 export const makeCallout = (text, kind = 'note') => `[!${kind}]${plainParagraph(text) ? ' ' : '\n'}${text}`;
 export const makeToggle = (title, text = '', open = false) =>
   `<details${open ? ' open' : ''}>\n<summary>${encodeTitle(title)}</summary>\n\n${text}\n\n</details>`;
