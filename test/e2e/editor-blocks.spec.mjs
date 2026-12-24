@@ -1,6 +1,7 @@
 // Math, bookmarks, synced blocks, comments, links and moving to another note, with
 // the parts that load after startup and two notes to work on.
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { caret, markdown, press, useEditorPage } from './support/editor-page.mjs';
 
 let page;
@@ -182,4 +183,84 @@ test('links for several blocks, and moving them to another note', async () => {
   await caret(0, 0);
   await press('ControlOrMeta+z');
   expect(await markdown()).toBe('one\n\n- two\n\n  under\n\nthree');
+});
+
+test('with two open notes, a synced edit and a move are saved in both', async () => {
+  await page.evaluate(async () => {
+    const { Database } = await import('../src/core/database.js');
+    const { storage } = await import('../src/core/storage.js');
+    const { Note } = await import('../src/core/note.js');
+    const { CURRENT_SCHEMA_VERSION } = await import('../src/core/migrations.js');
+    const { Editor } = await import('../src/components/editor.js');
+    const { createBlockEditorPhase5Enhancer } = await import('../src/components/block-editor-phase5.js');
+    const { setTransclusionRenderer } = await import('../src/utils/markdown.js');
+    const { createTransclusionRenderer } = await import('../src/utils/transclusion.js');
+    setTransclusionRenderer(createTransclusionRenderer());
+    const notes = { Source: 'Before\n\nshared ^x1\n\nAfter', Viewer: '![[Source#^x1]]\n\nto move' };
+    await storage.saveMany([
+      ['notes', Object.entries(notes).map(([title, content]) => new Note({ id: title, title, content }).toJSON())],
+      ['config', {}],
+      ['schemaVersion', CURRENT_SCHEMA_VERSION],
+    ]);
+    window.db = new Database({ storageBackend: storage });
+    await window.db.init({ allowLegacyMigration: true });
+    document.querySelector('main').innerHTML =
+      '<div id="Source" class="editor"></div><div id="Viewer" class="editor"></div>';
+    window.editors = Object.keys(notes).map((id) => {
+      const editor = new Editor(document.getElementById(id), window.db, { openNote() {}, openOrCreateByTitle() {} });
+      editor.enablePhase5(createBlockEditorPhase5Enhancer());
+      editor.open(id);
+      return editor;
+    });
+    window.db.onFlushDrafts = () => {
+      for (const editor of window.editors) editor.flushPending();
+    };
+    window.db.subscribe(() => {
+      for (const editor of window.editors) editor.refresh();
+    });
+  });
+  const saved = (id) =>
+    page.evaluate(async (note) => {
+      window.db.onFlushDrafts();
+      await window.db.flushCurrentWrites();
+      return window.db.getNote(note).content;
+    }, id);
+  const viewer = page.locator('#Viewer');
+  await viewer.getByRole('button', { name: 'Edit synced block' }).click();
+  await expect(viewer.locator('.blk-synced .blk').first()).toBeFocused();
+  await page.keyboard.type(' text');
+  await press('Escape');
+  await expect(viewer.locator('.transclusion__body')).toContainText('shared text');
+  expect(await saved('Source')).toBe('Before\n\nshared text ^x1\n\nAfter');
+  await expect(page.locator('#Source .blk', { hasText: 'shared text' })).toHaveCount(1);
+  await viewer.locator('.blk', { hasText: 'to move' }).last().click();
+  await action('Move to note…');
+  await expect(page.getByRole('combobox', { name: 'Move to note' })).toBeFocused();
+  await press('Enter');
+  expect(await saved('Source')).toBe('Before\n\nshared text ^x1\n\nAfter\n\nto move');
+  expect(await saved('Viewer')).toBe('![[Source#^x1]]');
+  await expect(page.locator('#Source .blk', { hasText: 'to move' })).toHaveCount(1);
+});
+
+test('the new blocks have no accessibility violations', async () => {
+  await open(
+    [
+      '> [!tip] Callout\n>\n> - item',
+      '<details open>\n<summary>Toggle</summary>\n\ninside\n\n</details>',
+      '::: columns\n\n::: column\n\nleft\n\n::: column\n\nright\n\n:::',
+      '```math\n\\frac{a}{b}\n```',
+      '[Page](https://example.com/ "bookmark")\nAbout it',
+      '![[There#^x]]',
+      'text ^c1',
+      '<!-- comment ^c1 2026-12-24T09:00:00Z: note -->',
+    ].join('\n\n'),
+    'original ^x',
+  );
+  await expect(page.locator('.blk-math math')).toHaveCount(1);
+  const scan = () => new AxeBuilder({ page }).include('main').analyze();
+  expect((await scan()).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+  await page.getByRole('button', { name: '1 comment' }).click();
+  await expect(page.getByRole('textbox', { name: 'New comment' })).toBeFocused();
+  const box = await new AxeBuilder({ page }).include('.blk-popover').analyze();
+  expect(box.violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
 });
