@@ -4,7 +4,7 @@
 
 import { BlockEditor } from './block-editor.js';
 import { blockToMarkdown, replaceBlock, resolveBlockId } from '../utils/block-links.js';
-import { splitComments } from '../utils/block-comments.js';
+import { splitComments, writeComments } from '../utils/block-comments.js';
 import { closeBlocks } from '../utils/block-source.js';
 import { escapeHtml, normalizeTitle } from '../utils/helpers.js';
 import { icon } from '../ui/icons.js';
@@ -126,14 +126,17 @@ function move(editor, blocks, title) {
   const list = editor.withFamily(blocks);
   const target = editor.resolveNote(title);
   const moved = closeBlocks(list.map((block) => ({ ...block })));
+  const ids = new Set(list.map((block) => block.meta?.blockId).filter(Boolean));
+  const along = editor.comments.filter((comment) => ids.has(comment.block));
   // The other note first: if that fails, nothing is lost here.
   const done =
     target &&
     editor.opts.changeNote?.(target.id, (content) => {
       const { body, comments } = splitComments(content);
-      return `${body.trimEnd()}${body.trim() ? '\n\n' : ''}${moved}${comments}`;
+      return `${body.trimEnd()}${body.trim() ? '\n\n' : ''}${moved}${along.length ? comments.trimEnd() + writeComments(along) : comments}`;
     });
   if (!done) return editor.onStatus('The blocks could not be moved, so they stay here.');
+  if (along.length) editor.comments = editor.comments.filter((comment) => !ids.has(comment.block));
   editor.removeBlocks(list);
   editor.onStatus(`Moved ${list.length === 1 ? 'the block' : `${list.length} blocks`} to ${title}.`);
 }
@@ -175,7 +178,9 @@ export function editSynced(editor, row, link) {
   };
   const keep = (after) => {
     const change = (source) => replaceBlock(source, link.id, after);
-    const saved = own ? editor.root.replaceSource(change(content)) : editor.opts.changeNote?.(note.id, change);
+    const saved = own
+      ? editor.root.replaceSource(change(editor.root.serialize()))
+      : editor.opts.changeNote?.(note.id, change);
     if (!saved) return editor.onStatus('The original of this block could not be changed.');
     editor.onStatus(`Changed in ${note.title} and everywhere it is shown.`);
     editor.redrawEmbeds();
