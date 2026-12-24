@@ -44,6 +44,7 @@ export default defineConfig({
       testMatch: [
         "feature-recovery.spec.mjs",
         "component-clarity.spec.mjs",
+        "editor-core.spec.mjs",
         "editor-scale.spec.mjs",
         "identity-commit.spec.mjs",
         "editor-save-state.spec.mjs",

@@ -381,7 +381,7 @@ src/
 │   ├── link-analysis.js # Context snippets and exclusion-aware mention scanning
 │   ├── headings.js     # H1-H6 extraction and occurrence-aware anchors
 │   ├── navigation.js   # Bounded session history and persisted recent-note reducer
-│   ├── markdown.js     # marked + wikilink extension + DOMPurify sanitize + renderInline()
+│   ├── markdown.js     # wikilink HTML + DOMPurify sanitize + renderInline()
 │   ├── fuzzy.js        # Pure fuzzy subsequence matcher + safe highlight (palette/search)
 │   ├── search-query.js # Pure scoped-search parsing (tag:/in:title/…) + note ranking
 │   ├── saved-searches.js # Normalized stable saved-view records and CRUD ordering

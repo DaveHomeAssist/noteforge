@@ -1,13 +1,18 @@
 // Notion-style block editor. Owns the `.editor__blocks` canvas: one
-// contenteditable row per block. The block being edited shows RAW markdown
-// (a single flat text node — trivial caret math); blurred blocks render through
-// the existing renderMarkdown pipeline (so wikilinks stay clickable & XSS-safe).
+// contenteditable row per block. The block being edited shows its Markdown with
+// the formatting applied and the markers tucked away (src/utils/live-text.js), so
+// its text is still exactly the source; other blocks render through the
+// renderMarkdown pipeline (so wikilinks stay clickable & XSS-safe).
 //
-// Markdown is never the in-memory model — blocks are — but parse()/serialize()
-// keep note.content a markdown string, so backlinks/search/graph/export are
-// untouched. See src/utils/blocks.js.
+// Markdown is never the in-memory model — blocks are — but openBlocks()/
+// closeBlocks() keep note.content a markdown string, and write every block nobody
+// changed back byte for byte. Design: docs/architecture/editor_core.md.
 
 import { parse, serialize, makeBlock, numberedLabels, LIST_TYPES } from '../utils/blocks.js';
+import { closeBlocks, openBlocks } from '../utils/block-source.js';
+import { inlineTokens, sourceOffset } from '../utils/inline.js';
+import { addLink, hasMark, toggleMark } from '../utils/inline-format.js';
+import { offsetIn, openMarks, showLive, textPosition } from '../utils/live-text.js';
 import { renderInline, renderMarkdown, setKnownTitles } from '../utils/markdown.js';
 import { escapeHtml, uid } from '../utils/helpers.js';
 import { fileToBannerDataURL } from '../utils/image.js';
@@ -15,6 +20,7 @@ import { nextHeadingAnchor } from '../utils/headings.js';
 import { splitFrontmatterSource } from '../utils/frontmatter-boundary.js';
 import { icon } from '../ui/icons.js';
 import { moveMenuFocus } from '../ui/menu-nav.js';
+import { BlockRange } from './block-range.js';
 
 const MULTILINE = new Set(['code', 'raw']); // edited as plain multi-line text
 const NONTEXT = new Set(['divider', 'date', 'image']); // not text-editable: select & delete
@@ -23,6 +29,14 @@ const NONTEXT = new Set(['divider', 'date', 'image']); // not text-editable: sel
 const SAFE_IMG = /^(?:https?:\/\/|data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml);)/i;
 const MAX_INDENT = 6;
 const UNDO_LIMIT = 100;
+const MAC = /Mac|iP(?:hone|ad|od)/.test(navigator.platform);
+// Ctrl/⌘ + key (or Ctrl/⌘ + Shift + key) -> format command.
+/** The platform's own command key. On a Mac, Ctrl+letter belongs to the text system. */
+export const command = (e) => (MAC ? e.metaKey : e.ctrlKey);
+const FORMAT_KEYS = { b: 'strong', i: 'em', u: 'u', e: 'code' };
+const FORMAT_SHIFT_KEYS = { s: 'del', x: 'del', h: 'mark' };
+const FORMAT_INPUTS = { formatBold: 'strong', formatItalic: 'em', formatUnderline: 'u', formatStrikeThrough: 'del' };
+const PASTED_URL = /^(?:https?:\/\/|mailto:)\S+$/i;
 
 // The slash menu lists items in this order, under these group labels.
 const SLASH_GROUPS = [
@@ -256,6 +270,7 @@ export class BlockEditor {
       if (Array.isArray(opts.history.redoStack)) this.redoStack = opts.history.redoStack;
     }
 
+    this.range = new BlockRange(this);
     this.menu = null; // { kind:'slash'|'link', el, items, index, blockId, from, to }
 
     this.#render();
@@ -265,9 +280,9 @@ export class BlockEditor {
   // === public API (used by editor.js) =====================================
 
   serialize() {
-    this.#syncFocused();
+    this.syncFocused();
     if (!this.sourceDirty) return this.originalMarkdown;
-    const body = serialize(this.blocks);
+    const body = closeBlocks(this.blocks, this.source);
     return this.frontmatter ? `${this.frontmatter.raw}${this.frontmatter.separator}${body}` : body;
   }
 
@@ -277,6 +292,7 @@ export class BlockEditor {
       !!this.focusedId ||
       !!this.selectedId ||
       this.selectedIds.size > 0 ||
+      this.range.active ||
       this.isComposing ||
       !!this.menu ||
       this.datePickerOpen ||
@@ -314,13 +330,13 @@ export class BlockEditor {
 
   assignBlockId(block) {
     if (!block || !this.blocks.includes(block)) return null;
-    this.#syncFocused();
+    this.syncFocused();
     if (!block.meta?.blockId) {
       const used = new Set(this.blocks.map((entry) => entry.meta?.blockId).filter(Boolean));
       let id = uid();
       while (used.has(id)) id = uid();
       block.meta = { ...block.meta, blockId: id };
-      this.#snapshot();
+      this.snapshot();
       this.#render();
     }
     return block.meta.blockId;
@@ -330,7 +346,7 @@ export class BlockEditor {
   setBlock(block, patch, index = null) {
     const here = this.blocks.includes(block);
     if (!here && index === null) return;
-    this.#syncFocused();
+    this.syncFocused();
     this.sourceDirty = true;
     if (here) {
       Object.assign(block, patch);
@@ -339,9 +355,9 @@ export class BlockEditor {
       // The note was read again while a dialog was open, which drops a block still empty.
       const same = block.text && this.blocks[index]?.text === block.text;
       this.blocks.splice(index, same ? 1 : 0, makeBlock('paragraph', patch.text));
-      this.#dropFocusAndRender();
+      this.dropFocusAndRender();
     }
-    this.#snapshot();
+    this.snapshot();
     this.onChange();
   }
 
@@ -351,65 +367,64 @@ export class BlockEditor {
     this.originalMarkdown = source;
     this.sourceDirty = false;
     this.frontmatter = split.hasFrontmatter ? { raw: split.raw, separator: split.separator } : null;
-    this.blocks = parse(split.body);
+    this.#open(source);
+  }
+
+  #open(markdown) {
+    const { blocks, ...source } = openBlocks(markdown);
+    this.blocks = blocks;
+    this.source = source;
   }
 
   focusFirst() {
     const first = this.blocks.find((b) => !NONTEXT.has(b.type));
-    if (first) this.#focusBlock(first.id, 'start');
+    if (first) this.focusBlock(first.id, 'start');
   }
 
   focusTask(occurrence) {
     const tasks = this.blocks.filter((block) => block.type === 'todo');
     const block = tasks[Number(occurrence)];
     if (!block) return false;
-    this.#focusBlock(block.id, 'start');
-    this.#rowEl(block.id)?.scrollIntoView({ block: 'center' });
+    this.focusBlock(block.id, 'start');
+    this.rowOf(block.id)?.scrollIntoView({ block: 'center' });
     return true;
   }
 
   /** Plain editable text per block for modeless find navigation. */
   findEntries() {
-    this.#syncFocused();
+    this.syncFocused();
     return this.blocks.map((block) => ({ id: block.id, text: block.text }));
   }
 
   /** Focus one raw block and select an exact UTF-16 text range. */
   selectTextRange(blockId, start, end) {
-    const block = this.#byId(blockId);
+    const block = this.blockById(blockId);
     if (!block || NONTEXT.has(block.type) || block.type === 'table') return false;
-    this.#focusBlock(blockId, start);
-    const content = this.#contentEl(blockId);
-    const node = content?.firstChild;
-    if (!content || !node || node.nodeType !== Node.TEXT_NODE) return false;
-    const from = Math.max(0, Math.min(Number(start) || 0, node.textContent.length));
-    const to = Math.max(from, Math.min(Number(end) || from, node.textContent.length));
-    const selection = window.getSelection();
-    const range = document.createRange();
-    range.setStart(node, from);
-    range.setEnd(node, to);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    this.focusBlock(blockId, start);
+    const content = this.contentOf(blockId);
+    if (!content) return false;
+    const length = content.textContent.length;
+    const from = Math.max(0, Math.min(Number(start) || 0, length));
+    this.selectIn(blockId, from, Math.max(from, Math.min(Number(end) || from, length)));
     content.scrollIntoView({ block: 'center' });
     return true;
   }
 
   /** Replace the complete Markdown model as one undoable editor action. */
   applyMarkdown(markdown) {
-    this.#syncFocused();
+    this.syncFocused();
     const previous = this.#clone(this.blocks);
     const current = this.serialize();
     const source = String(markdown ?? '');
     if (current === source) return false;
     const split = splitFrontmatterSource(source);
-    const next = parse(split.body);
     this.undoStack.push(previous);
     if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
     this.redoStack = [];
-    this.blocks = next;
+    this.#open(source);
     this.frontmatter = split.hasFrontmatter ? { raw: split.raw, separator: split.separator } : null;
     this.sourceDirty = true;
-    this.baseline = this.#clone(next);
+    this.baseline = this.#clone(this.blocks);
     this.focusedId = null;
     this.selectedId = null;
     this.#clearMultiSelectState();
@@ -454,6 +469,9 @@ export class BlockEditor {
     this.#cleanupImagePicker();
     this.#closeMenu();
     this.#closeBlockActions();
+    this.range.destroy();
+    this.toolbar?.destroy();
+    document.removeEventListener('selectionchange', this.__onSelection);
     window.removeEventListener('resize', this.__onWinChange, true);
     window.removeEventListener('scroll', this.__onWinChange, true);
   }
@@ -531,7 +549,7 @@ export class BlockEditor {
     content.dataset.type = block.type;
     // Tables are a non-editable shell containing individually-editable cells.
     content.contentEditable = NONTEXT.has(block.type) || block.type === 'table' ? 'false' : 'true';
-    this.#fillContent(content, block, /*raw*/ false);
+    this.fillContent(content, block, /*raw*/ false);
     row.appendChild(content);
     this.enhancer?.decorateRow?.(row, block, this);
     return row;
@@ -570,7 +588,7 @@ export class BlockEditor {
   }
 
   /** Fill a content element with either raw text or rendered HTML. */
-  #fillContent(content, block, raw) {
+  fillContent(content, block, raw) {
     content.className = 'blk markdown'; // reset per-render marker classes (callout/broken)
     if (block.type === 'divider') {
       content.innerHTML = '<hr>';
@@ -604,8 +622,8 @@ export class BlockEditor {
       return;
     }
     if (raw) {
-      content.textContent = block.text;
       content.dataset.raw = 'true';
+      showLive(content, block.text);
     } else {
       delete content.dataset.raw;
       setKnownTitles(this.getTitles());
@@ -750,7 +768,7 @@ export class BlockEditor {
     );
     if (!rows.length) return;
     block.meta = { ...block.meta, rows, align: (block.meta?.align || []).slice(0, rows[0].length) };
-    this.#snapshot(/*coalesce*/ true); // folds rapid typing; also fires onChange
+    this.snapshot(/*coalesce*/ true); // folds rapid typing; also fires onChange
   }
 
   /** Add/remove the last row or column, then re-render the grid. */
@@ -771,7 +789,7 @@ export class BlockEditor {
     const align = (block.meta?.align || []).slice(0, rows[0].length);
     block.meta = { ...block.meta, rows, align };
     this.#fillTable(content, block);
-    this.#snapshot();
+    this.snapshot();
   }
 
   #tableKeydown(e, block, content) {
@@ -830,17 +848,17 @@ export class BlockEditor {
     sel.addRange(range);
   }
 
-  #rowEl(id) {
+  rowOf(id) {
     return this.host.querySelector(`.blk-row[data-id="${id}"]`);
   }
-  #contentEl(id) {
-    const row = this.#rowEl(id);
+  contentOf(id) {
+    const row = this.rowOf(id);
     return row ? row.querySelector('.blk') : null;
   }
-  #byId(id) {
+  blockById(id) {
     return this.blocks.find((b) => b.id === id) || null;
   }
-  #indexOf(id) {
+  indexOfBlock(id) {
     return this.blocks.findIndex((b) => b.id === id);
   }
 
@@ -849,7 +867,7 @@ export class BlockEditor {
   #enterRaw(block, content) {
     if (this.isComposing) return;
     if (content.dataset.raw === 'true') return;
-    this.#fillContent(content, block, /*raw*/ true);
+    this.fillContent(content, block, /*raw*/ true);
   }
 
   #commit(block, content) {
@@ -858,10 +876,10 @@ export class BlockEditor {
     }
   }
 
-  #syncFocused() {
+  syncFocused() {
     if (!this.focusedId) return;
-    const block = this.#byId(this.focusedId);
-    const content = this.#contentEl(this.focusedId);
+    const block = this.blockById(this.focusedId);
+    const content = this.contentOf(this.focusedId);
     if (block && content) {
       const before = block.text;
       this.#commit(block, content);
@@ -870,9 +888,9 @@ export class BlockEditor {
   }
 
   /** Move focus+caret into a block, re-rendering to raw first. */
-  #focusBlock(id, caret = 'end') {
-    const block = this.#byId(id);
-    const content = this.#contentEl(id);
+  focusBlock(id, caret = 'end') {
+    const block = this.blockById(id);
+    const content = this.contentOf(id);
     if (!block || !content) return;
     if (NONTEXT.has(block.type) || block.type === 'table') {
       this.selectedId = id;
@@ -891,34 +909,56 @@ export class BlockEditor {
 
   // === caret helpers ======================================================
 
+  /** The caret (the end of a selection) as an offset in the block's source. */
   #caretOffset(content) {
+    return this.#selection(content).end;
+  }
+
+  /** The selection inside one block, as source offsets. */
+  #selection(content) {
     const sel = window.getSelection();
-    if (!sel?.rangeCount) return 0;
+    if (!sel?.rangeCount) return { start: 0, end: 0 };
     const range = sel.getRangeAt(0);
-    if (!content.contains(range.endContainer)) return 0;
-    const pre = range.cloneRange();
-    pre.selectNodeContents(content);
-    pre.setEnd(range.endContainer, range.endOffset);
-    return pre.toString().length;
+    if (!content.contains(range.endContainer)) return { start: 0, end: 0 };
+    const end = offsetIn(content, range.endContainer, range.endOffset);
+    const inside = content.contains(range.startContainer);
+    return { start: inside ? offsetIn(content, range.startContainer, range.startOffset) : 0, end };
   }
 
   #setCaret(content, offset) {
-    const node = content.firstChild;
-    const sel = window.getSelection();
-    const range = document.createRange();
-    if (node && node.nodeType === Node.TEXT_NODE) {
-      range.setStart(node, Math.max(0, Math.min(offset, node.textContent.length)));
-    } else {
-      range.setStart(content, 0);
-    }
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
+    this.#select(content, offset, offset);
+  }
+
+  #select(content, start, end) {
+    openMarks(content, start, end); // a hidden marker cannot hold the caret
+    const from = textPosition(content, start);
+    const to = end === start ? from : textPosition(content, end);
+    window.getSelection().setBaseAndExtent(from.node, from.offset, to.node, to.offset);
+  }
+
+  /** Select source offsets [start, end) in the block that has focus. */
+  selectIn(id, start, end) {
+    const content = this.contentOf(id);
+    if (content) this.#select(content, start, end);
   }
 
   #selectionCollapsed() {
     const sel = window.getSelection();
     return !sel || sel.isCollapsed;
+  }
+
+  /** Show a focused block's new text and put the selection back. */
+  #showText(content, block, start, end = start) {
+    if (MULTILINE.has(block.type)) content.textContent = block.text;
+    else showLive(content, block.text);
+    this.#select(content, start, end);
+  }
+
+  /** True for a block whose text can be selected and formatted in part. */
+  hasPlainText(block) {
+    if (NONTEXT.has(block.type) || block.type === 'table' || block.type === 'raw') return false;
+    if (block.type === 'code') return block.meta?.lang !== 'nf-chart';
+    return !(block.type === 'quote' && parseCallout(block.text));
   }
 
   // === event binding ======================================================
@@ -934,6 +974,16 @@ export class BlockEditor {
     h.addEventListener('compositionend', (e) => this.#onCompositionEnd(e));
     h.addEventListener('mousedown', (e) => this.#onMouseDown(e));
     h.addEventListener('click', (e) => this.#onClick(e));
+    h.addEventListener('copy', (e) => this.#onCopy(e));
+    h.addEventListener('cut', (e) => this.#onCopy(e, /*cut*/ true));
+    h.addEventListener('beforeinput', (e) => {
+      const kind = FORMAT_INPUTS[e.inputType];
+      if (!kind) return;
+      e.preventDefault();
+      this.format(kind);
+    });
+    this.__onSelection = () => this.selectionMoved();
+    document.addEventListener('selectionchange', this.__onSelection);
 
     // drag reorder
     h.addEventListener('dragstart', (e) => this.#onDragStart(e));
@@ -954,44 +1004,54 @@ export class BlockEditor {
   }
 
   #onFocusIn(e) {
+    if (this.range.active) return;
     const content = e.target.closest('.blk[contenteditable="true"]');
     if (!content || !this.host.contains(content)) return;
     const row = content.closest('.blk-row');
-    const block = this.#byId(row.dataset.id);
+    const block = this.blockById(row.dataset.id);
     if (!block) return;
     if (this.selectedId) {
       this.selectedId = null;
       row.classList.remove('blk-row--selected');
     }
-    if (this.selectedIds.size) this.#clearMultiSelect();
+    if (this.selectedIds.size) this.clearMultiSelect();
     this.focusedId = block.id;
-    // If already raw (programmatic focus via #focusBlock), the caller sets the
+    // If already raw (programmatic focus via focusBlock), the caller sets the
     // caret. Otherwise this is a mouse click into a rendered block: capture the
     // click offset in the rendered text before swapping to raw so the caret
-    // doesn't collapse to 0. Exact for plain text; a close approximation when
-    // inline markdown syntax (e.g. **bold**) differs from the rendered length.
+    // doesn't collapse to 0.
     if (this.isComposing || content.dataset.raw === 'true') return;
-    const approx = this.#caretOffset(content);
+    const seen = this.#caretOffset(content);
+    const offset = this.#sourceOffsetOf(block, seen);
     this.#enterRaw(block, content);
-    this.#setCaret(content, approx);
+    this.#setCaret(content, offset);
+  }
+
+  /** The source offset behind the n-th character of a rendered block. */
+  #sourceOffsetOf(block, seen) {
+    if (MULTILINE.has(block.type)) return seen;
+    const callout = block.type === 'quote' && parseCallout(block.text);
+    const body = callout ? callout.body : block.text;
+    const before = callout ? CALLOUTS[callout.kind].label.length : 0;
+    return block.text.length - body.length + sourceOffset(inlineTokens(body), body, Math.max(0, seen - before));
   }
 
   #onFocusOut(e) {
     // A re-render detaches the focused block and fires a synchronous focusout on
     // stale DOM; the model is already authoritative, so never commit then.
-    if (this.rendering) return;
+    if (this.rendering || this.range.active) return;
     const content = e.target.closest('.blk[contenteditable="true"]');
     if (!content) return;
     if (!this.host.contains(content)) return;
     const row = content.closest('.blk-row');
     if (!row) return;
-    const block = this.#byId(row.dataset.id);
+    const block = this.blockById(row.dataset.id);
     if (!block) return;
     // If focus is moving into our menu, keep raw mode (menu interaction).
-    if (this.menu?.el.contains(e.relatedTarget)) return;
+    if (this.menu?.el.contains(e.relatedTarget) || this.toolbar?.el.contains(e.relatedTarget)) return;
     this.#commit(block, content);
     if (this.focusedId === block.id) this.focusedId = null;
-    this.#fillContent(content, block, /*raw*/ false);
+    this.fillContent(content, block, /*raw*/ false);
     this.#closeMenu();
   }
 
@@ -999,7 +1059,7 @@ export class BlockEditor {
     this.isComposing = false;
     const content = e.target.closest('.blk[contenteditable="true"]');
     if (content) {
-      const block = this.#byId(content.closest('.blk-row').dataset.id);
+      const block = this.blockById(content.closest('.blk-row').dataset.id);
       if (block) {
         this.#commit(block, content);
         this.#afterTextChange(block, content);
@@ -1010,7 +1070,7 @@ export class BlockEditor {
   #onInput(e) {
     const content = e.target.closest('.blk[contenteditable="true"]');
     if (!content) return;
-    const block = this.#byId(content.closest('.blk-row').dataset.id);
+    const block = this.blockById(content.closest('.blk-row').dataset.id);
     if (!block) return;
     if (this.isComposing) return;
     this.#commit(block, content);
@@ -1019,12 +1079,19 @@ export class BlockEditor {
 
   /** After the text of a focused block changed: shortcuts, menus, autosave. */
   #afterTextChange(block, content) {
-    this.#snapshot(/*coalesce*/ true);
+    this.snapshot(/*coalesce*/ true);
 
     // Markdown block shortcuts (only for single-line, non-multiline blocks).
     if (!MULTILINE.has(block.type) && this.#applyShortcut(block, content)) {
       this.onChange();
       return;
+    }
+
+    // Formatting follows the typing. Nothing is replaced while the shape stays the same.
+    if (!MULTILINE.has(block.type)) {
+      const { start, end } = this.#selection(content);
+      if (showLive(content, block.text)) this.#select(content, start, end);
+      else openMarks(content, start, end);
     }
 
     // Slash menu + [[ link autocomplete both key off the pre-caret text.
@@ -1042,8 +1109,8 @@ export class BlockEditor {
       Object.assign(block, { type: patch.type, meta: patch.meta ? { ...patch.meta } : {} });
       block.text = block.text.slice(strip);
       this.#rerenderRowShell(block);
-      this.#focusBlock(block.id, 'start');
-      this.#snapshot();
+      this.focusBlock(block.id, 'start');
+      this.snapshot();
       return true;
     };
 
@@ -1065,11 +1132,11 @@ export class BlockEditor {
       block.text = '';
       block.meta = {};
       const after = makeBlock('paragraph', '');
-      this.blocks.splice(this.#indexOf(block.id) + 1, 0, after);
+      this.blocks.splice(this.indexOfBlock(block.id) + 1, 0, after);
       this.focusedId = null;
       this.#render();
-      this.#focusBlock(after.id, 'start');
-      this.#snapshot();
+      this.focusBlock(after.id, 'start');
+      this.snapshot();
       return true;
     }
     return false;
@@ -1077,7 +1144,7 @@ export class BlockEditor {
 
   /** Re-render one row's shell (marker/type) without disturbing focus text. */
   #rerenderRowShell(block) {
-    const row = this.#rowEl(block.id);
+    const row = this.rowOf(block.id);
     if (!row) return;
     const numbers = numberedLabels(this.blocks);
     const fresh = this.#buildRow(block, numbers);
@@ -1097,7 +1164,7 @@ export class BlockEditor {
     const numbers = numberedLabels(this.blocks);
     for (const b of this.blocks) {
       if (b.type !== 'numbered') continue;
-      const marker = this.#rowEl(b.id)?.querySelector('.blk-marker--num');
+      const marker = this.rowOf(b.id)?.querySelector('.blk-marker--num');
       if (marker) marker.textContent = (numbers.get(b.id) || 1) + '.';
     }
   }
@@ -1110,33 +1177,50 @@ export class BlockEditor {
       if (this.#menuKeydown(e)) return;
     }
 
-    // Multi-block selection owns Backspace/Delete/copy/cut/Escape while active.
-    if (this.selectedIds.size && this.#multiSelectKeydown(e)) return;
-
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    const key = e.key.toLowerCase();
+    if (mod && key === 'z' && !e.shiftKey) {
       e.preventDefault();
       this.#undo();
       return;
     }
-    if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+    if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
       e.preventDefault();
       this.#redo();
       return;
     }
 
-    // Ctrl/⌘+/ opens the block action menu for the current or selected block.
-    if (mod && e.key === '/') {
-      const current = e.target.closest?.('.blk[contenteditable="true"]');
-      const block = this.#byId(current ? current.closest('.blk-row').dataset.id : this.selectedId);
-      if (!block) return;
+    const cmd = command(e);
+    const format = cmd && !e.altKey && (e.shiftKey ? FORMAT_SHIFT_KEYS : FORMAT_KEYS)[key];
+    if (format || (cmd && e.shiftKey && key === 'k')) {
+      if (!this.canFormat()) return;
       e.preventDefault();
-      if (current) this.#commit(block, current);
-      this.#openBlockActions(block);
+      if (format) this.format(format);
+      else this.#showToolbar(/*link*/ true);
       return;
     }
 
-    // Divider selected: allow deletion.
+    if (e.altKey && e.key === 'F10' && this.canFormat()) {
+      e.preventDefault();
+      this.#showToolbar().then(() => this.toolbar.focus());
+      return;
+    }
+
+    // A selection over text of several blocks, or of whole blocks, comes first.
+    if (this.range.active) {
+      this.range.keydown(e);
+      return;
+    }
+    if (this.selectedIds.size && this.#multiSelectKeydown(e)) return;
+    if (this.blockCommand(e)) return;
+
+    // One image, divider, date or table selected: copy, cut, delete.
+    if (this.selectedId && mod && (key === 'c' || key === 'x')) {
+      e.preventDefault();
+      this.#copySelected();
+      if (key === 'x') this.#deleteBlock(this.selectedId, /*focusPrev*/ true);
+      return;
+    }
     if (this.selectedId && (e.key === 'Backspace' || e.key === 'Delete')) {
       e.preventDefault();
       this.#deleteBlock(this.selectedId, /*focusPrev*/ true);
@@ -1145,13 +1229,11 @@ export class BlockEditor {
 
     const content = e.target.closest('.blk[contenteditable="true"]');
     if (!content) return;
-    const block = this.#byId(content.closest('.blk-row').dataset.id);
+    const block = this.blockById(content.closest('.blk-row').dataset.id);
     if (!block) return;
     if (this.isComposing) return;
-
-    if (e.altKey && e.shiftKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      return this.#moveBlock(e, block, content, e.key === 'ArrowUp' ? -1 : 1);
-    }
+    if (cmd && key === 'a') return this.#onSelectAll(e, block, content);
+    if (cmd && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return this.#onFarArrow(e, block, content);
 
     switch (e.key) {
       case 'Enter':
@@ -1174,27 +1256,248 @@ export class BlockEditor {
     }
   }
 
-  /** Alt+Shift+↑/↓: swap the block with its neighbour, keeping the caret. */
-  #moveBlock(e, block, content, step) {
+  /** The blocks a whole-block command is about: the selected ones, else the current one. */
+  commandBlocks() {
+    if (this.selectedIds.size) return this.blocks.filter((block) => this.selectedIds.has(block.id));
+    const block = this.blockById(this.selectedId ?? this.focusedId);
+    return block ? [block] : [];
+  }
+
+  /** Keys that act on whole blocks. Returns whether this was one. */
+  blockCommand(e) {
+    const mod = e.ctrlKey || e.metaKey;
+    const move = e.altKey && e.shiftKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown');
+    const duplicate = command(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd';
+    const menu = mod && e.key === '/';
+    if (!move && !duplicate && !menu) return false;
+    const blocks = this.commandBlocks();
+    if (!blocks.length) return false;
     e.preventDefault();
-    const from = this.#indexOf(block.id);
+    this.syncFocused();
+    if (menu) this.#openBlockActions(blocks[0]);
+    else if (duplicate) this.#duplicate(blocks);
+    else this.#move(blocks, e.key === 'ArrowUp' ? -1 : 1);
+    return true;
+  }
+
+  /** Draw again after blocks moved, with the same block or blocks in hand. */
+  #redrawWith(blocks, offset) {
+    const many = this.selectedIds.size > 0;
+    this.dropFocusAndRender();
+    if (many) this.selectBlocks(blocks.map((block) => block.id));
+    else this.focusBlock(blocks[0].id, offset);
+    this.snapshot();
+  }
+
+  /** Move neighbouring blocks one place up or down, keeping the caret. */
+  #move(blocks, step) {
+    const from = this.indexOfBlock(blocks[0].id);
     const to = from + step;
-    if (to < 0 || to >= this.blocks.length) return;
-    const offset = this.#caretOffset(content);
+    if (to < 0 || to + blocks.length > this.blocks.length) return;
+    const content = this.contentOf(blocks[0].id);
+    const offset = this.focusedId ? this.#caretOffset(content) : 'end';
+    this.blocks.splice(to, 0, ...this.blocks.splice(from, blocks.length));
+    this.#redrawWith(blocks, offset);
+    announce(`${blocks.length > 1 ? 'Blocks' : 'Block'} moved ${step < 0 ? 'up' : 'down'}.`);
+  }
+
+  #duplicate(blocks) {
+    // A copy never takes the original's ^block-id: links must keep one target.
+    const copies = blocks.map(({ type, text, meta }) => {
+      const { blockId: _blockId, ...rest } = meta || {};
+      return makeBlock(type, text, structuredClone(rest));
+    });
+    this.blocks.splice(this.indexOfBlock(blocks.at(-1).id) + 1, 0, ...copies);
+    this.#redrawWith(copies, 'end');
+    announce(blocks.length > 1 ? `${blocks.length} blocks duplicated.` : 'Block duplicated.');
+  }
+
+  /** Change the list level of some blocks by one step. */
+  indentBlocks(blocks, step) {
+    const lists = blocks.filter((block) => LIST_TYPES.has(block.type));
+    if (!lists.length) return;
+    for (const block of lists)
+      block.meta = { ...block.meta, indent: Math.max(0, Math.min(MAX_INDENT, (block.meta?.indent || 0) + step)) };
+    const ids = blocks.map((block) => block.id);
+    if (this.range.active) this.range.end();
+    this.selectBlocks(ids);
+    this.snapshot();
+  }
+
+  /** Select whole blocks; the host takes the keyboard. */
+  selectBlocks(ids) {
+    this.syncFocused();
+    this.selectedIds = new Set(ids);
+    this._selectAnchor = ids[0] ?? null;
+    this._selectHead = ids.at(-1) ?? null;
+    this.focusedId = null;
+    this.selectedId = null;
+    this.#render();
+    this.host.focus({ preventScroll: true });
+    this.selectionMoved();
+  }
+
+  selectAllBlocks() {
+    this.selectBlocks(this.blocks.map((block) => block.id));
+  }
+
+  /** Ctrl/⌘+A: the block's text first, then every block. */
+  #onSelectAll(e, block, content) {
+    const { start, end } = this.#selection(content);
+    if (start > 0 || end < block.text.length) {
+      e.preventDefault();
+      this.#select(content, 0, block.text.length);
+      return;
+    }
+    e.preventDefault();
+    this.selectAllBlocks();
+  }
+
+  /** Ctrl/⌘+↑/↓: the start or the end of the note. */
+  #onFarArrow(e, block, content) {
+    e.preventDefault();
+    const up = e.key === 'ArrowUp';
+    const target = up ? this.blocks[0] : this.blocks.at(-1);
+    if (!e.shiftKey) return this.focusBlock(target.id, up ? 'start' : 'end');
+    const { start, end } = this.#selection(content);
+    const edge = up ? 0 : target.text.length;
+    if (target === block) this.#select(content, up ? end : start, edge);
+    else this.range.begin({ id: block.id, offset: up ? end : start }, { id: target.id, offset: edge });
+  }
+
+  // === inline formatting ==================================================
+
+  /** Whether there is text in hand that a format command can change. */
+  canFormat() {
+    if (this.range.active || this.selectedIds.size) return true;
+    const block = this.blockById(this.focusedId);
+    return Boolean(block) && !MULTILINE.has(block.type);
+  }
+
+  /** Every selected stretch of text as { block, from, to }. */
+  #stretches() {
+    if (this.range.active) return this.range.segments().filter((part) => part.text && part.block.type !== 'code');
+    if (this.selectedIds.size)
+      return this.commandBlocks()
+        .filter((block) => this.hasPlainText(block) && block.type !== 'code')
+        .map((block) => ({ block, from: 0, to: block.text.length }));
+    const block = this.blockById(this.focusedId);
+    const content = block && this.contentOf(block.id);
+    if (!content || MULTILINE.has(block.type)) return [];
     this.#commit(block, content);
-    this.blocks.splice(from, 1);
-    this.blocks.splice(to, 0, block);
-    this.#dropFocusAndRender();
-    this.#focusBlock(block.id, offset);
-    this.#snapshot();
-    this.onChange();
-    announce(step < 0 ? 'Block moved up.' : 'Block moved down.');
+    const { start, end } = this.#selection(content);
+    return [{ block, from: start, to: end }];
+  }
+
+  /** Which marks the whole selection carries, for the toolbar. */
+  activeMarks() {
+    const parts = this.#stretches().filter(
+      (part) => part.to > part.from && part.block.text.slice(part.from, part.to).trim(),
+    );
+    return ['strong', 'em', 'u', 'del', 'code', 'mark'].filter(
+      (kind) => parts.length && parts.every(({ block, from, to }) => hasMark(block.text, from, to, kind)),
+    );
+  }
+
+  /** Turn bold, italic and the rest on or off for the selection, in one undo step. */
+  format(kind) {
+    this.#changeSelection(
+      (text, from, to, on) => toggleMark(text, from, to, kind, { on }),
+      !this.activeMarks().includes(kind),
+    );
+  }
+
+  /** Link the selection to an address, or put a link at the caret. */
+  link(href) {
+    this.#changeSelection((text, from, to) => addLink(text, from, to, href));
+  }
+
+  #changeSelection(change, on) {
+    if (this.range.active) this.range.edit((text, from, to) => change(text, from, to, on));
+    else if (this.selectedIds.size) {
+      for (const { block, to } of this.#stretches()) block.text = change(block.text, 0, to, on).text;
+      this.#redrawWith(this.commandBlocks());
+    } else {
+      const [part] = this.#stretches();
+      if (!part) return;
+      const next = change(part.block.text, part.from, part.to, part.from === part.to ? undefined : on);
+      part.block.text = next.text;
+      this.#showText(this.contentOf(part.block.id), part.block, next.start, next.end);
+      this.snapshot();
+    }
+    this.selectionMoved();
+  }
+
+  /** The caret or selection moved: reveal the markers it touches, and place the toolbar. */
+  selectionMoved() {
+    if (this.destroyed || this.isComposing) return;
+    const content = this.focusedId && this.contentOf(this.focusedId);
+    if (content?.contains(window.getSelection().anchorNode)) {
+      const { start, end } = this.#selection(content);
+      openMarks(content, start, end);
+    }
+    const chosen = this.canFormat() && (this.range.active || this.selectedIds.size || !this.#selectionCollapsed());
+    if (chosen && this.host.contains(document.activeElement)) {
+      clearTimeout(this.__toolbarTimer);
+      this.__toolbarTimer = setTimeout(() => this.#showToolbar(), 200);
+    } else if (!this.toolbar?.busy()) {
+      clearTimeout(this.__toolbarTimer);
+      this.toolbar?.hide();
+    }
+  }
+
+  /** Remember the selection while the toolbar takes the keyboard; the result puts it back. */
+  holdSelection() {
+    if (this.range.active) {
+      const { anchor, focus } = this.range;
+      return () => {
+        this.host.focus({ preventScroll: true });
+        this.range.select({ id: anchor.block.id, offset: anchor.offset }, { id: focus.block.id, offset: focus.offset });
+      };
+    }
+    const content = this.focusedId && this.contentOf(this.focusedId);
+    if (!content) return () => this.host.focus({ preventScroll: true });
+    const { start, end } = this.#selection(content);
+    return () => {
+      if (!content.isConnected) return;
+      content.focus({ preventScroll: true });
+      this.#select(content, start, end);
+    };
+  }
+
+  /** Where the toolbar goes: the selected text, or the first selected block. */
+  selectionRect() {
+    if (this.selectedIds.size) return this.rowOf(this.commandBlocks()[0].id)?.getBoundingClientRect() ?? null;
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !this.host.contains(sel.anchorNode)) return null;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    return rect.height ? rect : null;
+  }
+
+  /** The block actions, for everything the selection touches. */
+  openActions() {
+    if (this.range.active) this.selectBlocks(this.range.segments().map(({ block }) => block.id));
+    const [block] = this.commandBlocks();
+    if (!block) return;
+    this.syncFocused();
+    this.toolbar?.hide();
+    this.#openBlockActions(block);
+  }
+
+  async #showToolbar(link = false) {
+    this.toolbar ??= new (await import('./block-toolbar.js')).BlockToolbar(this);
+    if (this.destroyed) this.toolbar.destroy();
+    else if (link || (this.range.press === null && this.canFormat())) this.toolbar.show({ link });
   }
 
   #onEnter(e, block, content) {
     e.preventDefault();
-    const offset = this.#caretOffset(content);
     this.#commit(block, content); // sync DOM -> model before we split from block.text
+    const { start: offset, end } = this.#selection(content);
+    if (end > offset) {
+      block.text = block.text.slice(0, offset) + block.text.slice(end);
+      this.#showText(content, block, offset);
+    }
 
     // ``` on its own -> code block
     if (block.type === 'paragraph') {
@@ -1204,8 +1507,8 @@ export class BlockEditor {
         block.meta = { lang: fence[1] };
         block.text = '';
         this.#rerenderRowShell(block);
-        this.#focusBlock(block.id, 'start');
-        this.#snapshot();
+        this.focusBlock(block.id, 'start');
+        this.snapshot();
         return;
       }
     }
@@ -1215,10 +1518,10 @@ export class BlockEditor {
       if (offset === block.text.length && block.text.endsWith('\n')) {
         block.text = block.text.replace(/\n$/, '');
         const after = makeBlock('paragraph', '');
-        this.blocks.splice(this.#indexOf(block.id) + 1, 0, after);
-        this.#dropFocusAndRender();
-        this.#focusBlock(after.id, 'start');
-        this.#snapshot();
+        this.blocks.splice(this.indexOfBlock(block.id) + 1, 0, after);
+        this.dropFocusAndRender();
+        this.focusBlock(after.id, 'start');
+        this.snapshot();
       } else {
         this.#insertText(content, block, '\n');
       }
@@ -1233,8 +1536,8 @@ export class BlockEditor {
       block.type = 'paragraph';
       block.meta = {};
       this.#rerenderRowShell(block);
-      this.#focusBlock(block.id, 'start');
-      this.#snapshot();
+      this.focusBlock(block.id, 'start');
+      this.snapshot();
       return;
     }
 
@@ -1247,10 +1550,10 @@ export class BlockEditor {
       if (newType === 'todo') newMeta.checked = false;
     }
     const nb = makeBlock(newType, after, newMeta);
-    this.blocks.splice(this.#indexOf(block.id) + 1, 0, nb);
-    this.#dropFocusAndRender();
-    this.#focusBlock(nb.id, 'start');
-    this.#snapshot();
+    this.blocks.splice(this.indexOfBlock(block.id) + 1, 0, nb);
+    this.dropFocusAndRender();
+    this.focusBlock(nb.id, 'start');
+    this.snapshot();
   }
 
   #onBackspace(e, block, content) {
@@ -1263,26 +1566,26 @@ export class BlockEditor {
       block.type = 'paragraph';
       block.meta = {};
       this.#rerenderRowShell(block);
-      this.#focusBlock(block.id, 'start');
-      this.#snapshot();
+      this.focusBlock(block.id, 'start');
+      this.snapshot();
       return;
     }
 
     // Merge into previous block.
-    const idx = this.#indexOf(block.id);
+    const idx = this.indexOfBlock(block.id);
     if (idx <= 0) return;
     const prev = this.blocks[idx - 1];
     if (NONTEXT.has(prev.type)) {
       this.#deleteBlock(prev.id, false);
-      this.#focusBlock(block.id, 'start');
+      this.focusBlock(block.id, 'start');
       return;
     }
     if (prev.type === 'table') {
-      this.#focusBlock(prev.id, 'end'); // select the table rather than merging text into it
+      this.focusBlock(prev.id, 'end'); // select the table rather than merging text into it
       return;
     }
     if (MULTILINE.has(prev.type)) {
-      this.#focusBlock(prev.id, 'end'); // don't merge into code
+      this.focusBlock(prev.id, 'end'); // don't merge into code
       return;
     }
     const joinAt = prev.text.length;
@@ -1290,20 +1593,20 @@ export class BlockEditor {
     this.blocks.splice(idx, 1);
     this.focusedId = null;
     this.#render();
-    this.#focusBlock(prev.id, joinAt);
-    this.#snapshot();
+    this.focusBlock(prev.id, joinAt);
+    this.snapshot();
   }
 
   #onDelete(e, block, content) {
     const offset = this.#caretOffset(content);
     if (offset !== block.text.length || !this.#selectionCollapsed()) return;
-    const idx = this.#indexOf(block.id);
+    const idx = this.indexOfBlock(block.id);
     if (idx >= this.blocks.length - 1) return;
     const next = this.blocks[idx + 1];
     if (NONTEXT.has(next.type)) {
       e.preventDefault();
       this.#deleteBlock(next.id, false);
-      this.#focusBlock(block.id, offset);
+      this.focusBlock(block.id, offset);
       return;
     }
     if (MULTILINE.has(block.type) || MULTILINE.has(next.type)) return;
@@ -1313,8 +1616,8 @@ export class BlockEditor {
     this.blocks.splice(idx + 1, 1);
     this.focusedId = null;
     this.#render();
-    this.#focusBlock(block.id, joinAt);
-    this.#snapshot();
+    this.focusBlock(block.id, joinAt);
+    this.snapshot();
   }
 
   #onTab(e, block, content) {
@@ -1325,8 +1628,8 @@ export class BlockEditor {
       block.meta = { ...block.meta, indent: next };
       const off = this.#caretOffset(content);
       this.#rerenderRowShell(block);
-      this.#focusBlock(block.id, off);
-      this.#snapshot();
+      this.focusBlock(block.id, off);
+      this.snapshot();
     } else {
       this.#insertText(content, block, '  ');
     }
@@ -1336,26 +1639,37 @@ export class BlockEditor {
     const offset = this.#caretOffset(content);
     const beforeCaret = block.text.slice(0, offset);
     const inFirstLine = !beforeCaret.includes('\n');
-    if (e.key === 'ArrowLeft' && offset !== 0) return;
+    if (e.key === 'ArrowLeft' && (offset !== 0 || e.altKey)) return;
     if (e.key === 'ArrowUp' && !inFirstLine) return;
-    const idx = this.#indexOf(block.id);
+    const idx = this.indexOfBlock(block.id);
     if (idx <= 0) return;
-    e.preventDefault();
     const prev = this.blocks[idx - 1];
-    this.#focusBlock(prev.id, 'end');
+    if (e.shiftKey) return this.#spanTo(e, block, content, prev, this.hasPlainText(prev) ? prev.text.length : 0);
+    e.preventDefault();
+    this.focusBlock(prev.id, 'end');
   }
 
   #onArrowNext(e, block, content) {
     const offset = this.#caretOffset(content);
     const afterCaret = block.text.slice(offset);
     const inLastLine = !afterCaret.includes('\n');
-    if (e.key === 'ArrowRight' && offset !== block.text.length) return;
+    if (e.key === 'ArrowRight' && (offset !== block.text.length || e.altKey)) return;
     if (e.key === 'ArrowDown' && !inLastLine) return;
-    const idx = this.#indexOf(block.id);
+    const idx = this.indexOfBlock(block.id);
     if (idx >= this.blocks.length - 1) return;
-    e.preventDefault();
     const next = this.blocks[idx + 1];
-    this.#focusBlock(next.id, 'start');
+    if (e.shiftKey) return this.#spanTo(e, block, content, next, e.key === 'ArrowDown' ? next.text.length : 0);
+    e.preventDefault();
+    this.focusBlock(next.id, 'start');
+  }
+
+  /** Shift+arrow at a block's edge carries the selection into the next block. */
+  #spanTo(e, block, content, other, offset) {
+    e.preventDefault();
+    this.#commit(block, content);
+    const sel = window.getSelection();
+    const anchor = { id: block.id, offset: offsetIn(content, sel.anchorNode, sel.anchorOffset) };
+    this.range.begin(anchor, { id: other.id, offset });
   }
 
   #insertSoftBreak(e, block, content) {
@@ -1363,27 +1677,24 @@ export class BlockEditor {
     this.#insertText(content, block, '\n');
   }
 
-  /** Insert literal text at the caret of a raw content element. */
+  /** Put literal text at the caret, over anything selected. */
   #insertText(content, block, text) {
-    const offset = this.#caretOffset(content);
-    const value = block.text.slice(0, offset) + text + block.text.slice(offset);
-    block.text = value;
-    content.textContent = value;
-    this.#setCaret(content, offset + text.length);
-    this.#snapshot(true);
-    this.onChange();
+    const { start, end } = this.#selection(content);
+    block.text = block.text.slice(0, start) + text + block.text.slice(end);
+    this.#showText(content, block, start + text.length);
+    this.snapshot(true);
   }
 
   // Re-render after a structural change. Does NOT re-commit the DOM: callers
   // must have already made block.text authoritative (the DOM still shows the
   // pre-split text, so committing here would clobber the split).
-  #dropFocusAndRender() {
+  dropFocusAndRender() {
     this.focusedId = null;
     this.#render();
   }
 
   #deleteBlock(id, focusPrev) {
-    const idx = this.#indexOf(id);
+    const idx = this.indexOfBlock(id);
     if (idx < 0) return;
     this.blocks.splice(idx, 1);
     if (this.blocks.length === 0) this.blocks.push(makeBlock('paragraph', ''));
@@ -1391,8 +1702,8 @@ export class BlockEditor {
     this.focusedId = null;
     this.#render();
     const target = this.blocks[Math.max(0, idx - (focusPrev ? 1 : 0))];
-    if (target && !NONTEXT.has(target.type)) this.#focusBlock(target.id, focusPrev ? 'end' : 'start');
-    this.#snapshot();
+    if (target && !NONTEXT.has(target.type)) this.focusBlock(target.id, focusPrev ? 'end' : 'start');
+    this.snapshot();
     this.onChange();
   }
 
@@ -1413,8 +1724,20 @@ export class BlockEditor {
         return;
       }
     }
+    // Ctrl/⌘+click adds a block to the selection or takes it out.
+    if (command(e) && !e.target.closest('.blk-gutter, a')) {
+      const row = e.target.closest('.blk-row');
+      if (row) {
+        e.preventDefault();
+        const chosen = new Set(this.selectedIds.size ? this.selectedIds : [this.focusedId ?? row.dataset.id]);
+        if (this.selectedIds.has(row.dataset.id)) chosen.delete(row.dataset.id);
+        else chosen.add(row.dataset.id);
+        this.selectBlocks(this.blocks.map((block) => block.id).filter((id) => chosen.has(id)));
+        return;
+      }
+    }
     // A plain click elsewhere clears any multi-selection.
-    if (this.selectedIds.size && !e.target.closest('.blk-gutter')) this.#clearMultiSelect();
+    if (this.selectedIds.size && !e.target.closest('.blk-gutter')) this.clearMultiSelect();
     // Clicking a non-text block (divider/date/image) selects it — but a click on
     // the date chip opens its picker, and the gutter has its own handlers.
     const ntRow = e.target.closest(
@@ -1422,9 +1745,11 @@ export class BlockEditor {
     );
     if (ntRow && !e.target.closest('.blk-gutter') && !e.target.closest('.blk-date')) {
       e.preventDefault();
+      this.syncFocused();
       this.selectedId = ntRow.dataset.id;
       this.focusedId = null;
       this.#render();
+      this.host.focus({ preventScroll: true }); // copy, cut and Delete come here
     }
   }
 
@@ -1437,12 +1762,12 @@ export class BlockEditor {
     }
     const check = e.target.closest('.blk-check');
     if (check) {
-      const block = this.#byId(check.closest('.blk-row').dataset.id);
+      const block = this.blockById(check.closest('.blk-row').dataset.id);
       if (block) {
         block.meta = { ...block.meta, checked: !block.meta?.checked };
         check.classList.toggle('is-checked');
         check.setAttribute('aria-checked', String(!!block.meta.checked));
-        this.#snapshot();
+        this.snapshot();
         this.onChange();
       }
       return;
@@ -1450,28 +1775,28 @@ export class BlockEditor {
     const dateChip = e.target.closest('.blk-date');
     if (dateChip) {
       const row = dateChip.closest('.blk-row');
-      const block = this.#byId(row.dataset.id);
+      const block = this.blockById(row.dataset.id);
       if (block) this.#openDateEditor(row, block);
       return;
     }
     const add = e.target.closest('.blk-add');
     if (add) {
       const row = add.closest('.blk-row');
-      const idx = this.#indexOf(row.dataset.id);
+      const idx = this.indexOfBlock(row.dataset.id);
       const nb = makeBlock('paragraph', '');
       this.blocks.splice(idx + 1, 0, nb);
       this.#render();
-      this.#focusBlock(nb.id, 'start');
-      const content = this.#contentEl(nb.id);
+      this.focusBlock(nb.id, 'start');
+      const content = this.contentOf(nb.id);
       this.#openMenu('slash', nb, content, null);
-      this.#snapshot();
+      this.snapshot();
       return;
     }
     const handle = e.target.closest('.blk-handle');
     if (handle) {
       const row = handle.closest('.blk-row');
-      const block = this.#byId(row.dataset.id);
-      if (NONTEXT.has(block.type) || block.type === 'table') this.#focusBlock(block.id); // selects it
+      const block = this.blockById(row.dataset.id);
+      if (NONTEXT.has(block.type) || block.type === 'table') this.focusBlock(block.id); // selects it
       this.#openBlockActions(block);
       return;
     }
@@ -1498,17 +1823,17 @@ export class BlockEditor {
     let restored = false;
     const restore = () => {
       // Replacing a focused date input triggers its blur handler. Guard the
-      // restore so change -> render -> blur cannot re-enter #fillContent while
+      // restore so change -> render -> blur cannot re-enter fillContent while
       // the browser is already removing that same input node.
       if (restored) return;
       restored = true;
       this.datePickerOpen = false;
-      this.#fillContent(content, block, false);
+      this.fillContent(content, block, false);
     };
     input.addEventListener('change', () => {
       if (input.value) {
         block.meta = { ...block.meta, date: input.value };
-        this.#snapshot();
+        this.snapshot();
         this.onChange();
       }
       restore();
@@ -1531,6 +1856,13 @@ export class BlockEditor {
         from: offset - link[0].length,
         to: offset,
       });
+      return;
+    }
+
+    // @ opens the same list, for a link to a note
+    const mention = /(?:^|\s)@((?!\s)[^@\]\n]{0,40})$/.exec(before);
+    if (mention && !MULTILINE.has(block.type) && !/^(?:due|date)\(/.test(mention[1])) {
+      this.#openMenu('link', block, content, { query: mention[1], from: offset - mention[1].length - 1, to: offset });
       return;
     }
 
@@ -1696,8 +2028,8 @@ export class BlockEditor {
   #chooseMenu() {
     const m = this.menu;
     if (!m) return;
-    const block = this.#byId(m.blockId);
-    const content = this.#contentEl(m.blockId);
+    const block = this.blockById(m.blockId);
+    const content = this.contentOf(m.blockId);
     const item = m.items[m.index];
     if (!block || !content || !item) return this.#closeMenu();
 
@@ -1705,10 +2037,9 @@ export class BlockEditor {
       const insert = `[[${item.label}]]`;
       const text = block.text.slice(0, m.range.from) + insert + block.text.slice(m.range.to);
       block.text = text;
-      content.textContent = text;
-      this.#setCaret(content, m.range.from + insert.length);
+      this.#showText(content, block, m.range.from + insert.length);
       this.#closeMenu();
-      this.#snapshot();
+      this.snapshot();
       this.onChange();
       return;
     }
@@ -1719,8 +2050,24 @@ export class BlockEditor {
     }
     this.#closeMenu();
     const spec = item.apply;
+    const also = (m.also ?? []).filter((other) => this.blocks.includes(other));
+    if (
+      also.length &&
+      typeof spec.text !== 'string' &&
+      !['collection', 'image', 'table'].includes(spec.type) &&
+      !NONTEXT.has(spec.type)
+    ) {
+      for (const other of [block, ...also])
+        Object.assign(other, {
+          type: spec.type,
+          meta: { ...spec.meta, ...(LIST_TYPES.has(spec.type) && { indent: other.meta?.indent || 0 }) },
+        });
+      this.selectedIds = new Set([block, ...also].map((other) => other.id));
+      this.#redrawWith([block, ...also]);
+      return;
+    }
     if (spec.type === 'collection') {
-      content.textContent = block.text;
+      this.#showText(content, block, block.text.length);
       this.enhancer?.newCollection?.(block, this);
       return;
     }
@@ -1744,12 +2091,12 @@ export class BlockEditor {
         align: ['', ''],
       };
       // Guarantee a trailing paragraph so there's somewhere to type below the table.
-      if (this.#indexOf(block.id) === this.blocks.length - 1) this.blocks.push(makeBlock('paragraph', ''));
+      if (this.indexOfBlock(block.id) === this.blocks.length - 1) this.blocks.push(makeBlock('paragraph', ''));
       this.focusedId = null;
       this.selectedId = null;
       this.#render();
-      this.#focusCell(this.#contentEl(block.id)?.querySelector('th, td'));
-      this.#snapshot();
+      this.#focusCell(this.contentOf(block.id)?.querySelector('th, td'));
+      this.snapshot();
       this.onChange();
       return;
     }
@@ -1761,25 +2108,25 @@ export class BlockEditor {
       block.text = '';
       block.meta = spec.type === 'date' ? { date: todayISO() } : {};
       const after = makeBlock('paragraph', '');
-      this.blocks.splice(this.#indexOf(block.id) + 1, 0, after);
+      this.blocks.splice(this.indexOfBlock(block.id) + 1, 0, after);
       this.focusedId = null;
       this.selectedId = null;
       this.#render();
-      this.#focusBlock(after.id, 'start');
+      this.focusBlock(after.id, 'start');
     } else {
       block.type = spec.type;
       block.meta = spec.meta ? { ...spec.meta, indent: block.meta?.indent || 0 } : {};
       if (spec.type === 'code') block.meta = { lang: spec.meta?.lang || '' };
       if (typeof spec.text === 'string') block.text = spec.text; // callout / table scaffold
-      if (spec.meta?.lang && this.#indexOf(block.id) === this.blocks.length - 1) {
+      if (spec.meta?.lang && this.indexOfBlock(block.id) === this.blocks.length - 1) {
         // A chart shows no text line of its own, so leave one below it to type in.
         this.blocks.push(makeBlock('paragraph', ''));
         this.#render();
       }
       this.#rerenderRowShell(block);
-      this.#focusBlock(block.id, spec.text ? 'end' : 'start');
+      this.focusBlock(block.id, spec.text ? 'end' : 'start');
     }
-    this.#snapshot();
+    this.snapshot();
     this.onChange();
   }
 
@@ -1788,19 +2135,24 @@ export class BlockEditor {
   #openBlockActions(block) {
     this.#closeMenu();
     this.#closeBlockActions();
-    const row = this.#rowEl(block.id);
+    const row = this.rowOf(block.id);
     if (!row) return;
-    const index = this.#indexOf(block.id);
+    const blocks = this.selectedIds.has(block.id) ? this.commandBlocks() : [block];
+    const first = this.indexOfBlock(blocks[0].id);
     const actions = [
-      !NONTEXT.has(block.type) && block.type !== 'table' && { id: 'turn-into', icon: 'repeat', label: 'Turn into…' },
-      { id: 'duplicate', icon: 'copy', label: 'Duplicate' },
-      { id: 'move-up', icon: 'arrow-up', label: 'Move up', hint: 'Alt Shift ↑', disabled: index === 0 },
+      blocks.every((entry) => !NONTEXT.has(entry.type) && entry.type !== 'table') && {
+        id: 'turn-into',
+        icon: 'repeat',
+        label: 'Turn into…',
+      },
+      { id: 'duplicate', icon: 'copy', label: 'Duplicate', hint: MAC ? '⌘ D' : 'Ctrl D' },
+      { id: 'move-up', icon: 'arrow-up', label: 'Move up', hint: 'Alt Shift ↑', disabled: first === 0 },
       {
         id: 'move-down',
         icon: 'arrow-down',
         label: 'Move down',
         hint: 'Alt Shift ↓',
-        disabled: index === this.blocks.length - 1,
+        disabled: first + blocks.length === this.blocks.length,
       },
       { id: 'delete', icon: 'trash-2', label: 'Delete', danger: true },
     ].filter(Boolean);
@@ -1823,14 +2175,15 @@ export class BlockEditor {
         e.preventDefault();
         e.stopPropagation();
         this.#closeBlockActions();
-        this.#focusBlock(block.id, 'end');
+        if (blocks.length > 1) this.selectBlocks(blocks.map((entry) => entry.id));
+        else this.focusBlock(block.id, 'end');
         return;
       }
       moveMenuFocus(e, items());
     });
     box.addEventListener('click', (e) => {
       const item = e.target.closest('[data-action]');
-      if (item && !item.disabled) this.#runBlockAction(item.dataset.action, block.id);
+      if (item && !item.disabled) this.#runBlockAction(item.dataset.action, blocks);
     });
     const outside = (e) => {
       if (!box.contains(e.target)) this.#closeBlockActions();
@@ -1848,40 +2201,21 @@ export class BlockEditor {
     this.blockActions = null;
   }
 
-  #runBlockAction(action, id) {
+  #runBlockAction(action, blocks) {
     this.#closeBlockActions();
-    const block = this.#byId(id);
-    if (!block) return;
-    const index = this.#indexOf(id);
+    if (!blocks.every((block) => this.blocks.includes(block))) return;
+    const [block] = blocks;
     if (action === 'turn-into') {
-      this.#focusBlock(id, 'end');
-      this.#openMenu('slash', block, this.#contentEl(id), null);
-      return;
-    }
-    if (action === 'delete') {
-      this.#deleteBlock(id, index > 0);
-      announce('Block deleted.');
-      return;
-    }
-    if (action === 'duplicate') {
-      // A copy never takes the original's ^block-id: links must keep one target.
-      const { blockId: _blockId, ...meta } = block.meta || {};
-      const copy = makeBlock(block.type, block.text, structuredClone(meta));
-      this.blocks.splice(index + 1, 0, copy);
-      this.#dropFocusAndRender();
-      this.#focusBlock(copy.id, 'end');
-      announce('Block duplicated.');
-    } else {
-      const to = index + (action === 'move-up' ? -1 : 1);
-      if (to < 0 || to >= this.blocks.length) return;
-      this.blocks.splice(index, 1);
-      this.blocks.splice(to, 0, block);
-      this.#dropFocusAndRender();
-      this.#focusBlock(id, 'end');
-      announce(action === 'move-up' ? 'Block moved up.' : 'Block moved down.');
-    }
-    this.#snapshot();
-    this.onChange();
+      const rest = blocks.slice(1);
+      this.focusBlock(block.id, 'end');
+      this.#openMenu('slash', block, this.contentOf(block.id), null);
+      if (this.menu) this.menu.also = rest;
+    } else if (action === 'delete') {
+      if (blocks.length > 1) this.#deleteSelected();
+      else this.#deleteBlock(block.id, this.indexOfBlock(block.id) > 0);
+      announce(blocks.length > 1 ? `${blocks.length} blocks deleted.` : 'Block deleted.');
+    } else if (action === 'duplicate') this.#duplicate(blocks);
+    else this.#move(blocks, action === 'move-up' ? -1 : 1);
   }
 
   #closeMenu() {
@@ -1903,7 +2237,7 @@ export class BlockEditor {
   // === images =============================================================
 
   /** First image File in a clipboard/drag DataTransfer, or null. */
-  #imageFileFrom(dt) {
+  imageFileFrom(dt) {
     if (!dt) return null;
     const files = dt.files ? [...dt.files] : [];
     const fromItems = dt.items
@@ -1933,7 +2267,7 @@ export class BlockEditor {
         done();
         return;
       }
-      this.#insertImageFromFile(file, block).finally(done);
+      this.insertImageFromFile(file, block).finally(done);
     });
     // Modern browsers fire 'cancel' on a dismissed file dialog; the window 'focus'
     // fallback covers browsers that don't. Either way imageBusy is released.
@@ -1950,7 +2284,7 @@ export class BlockEditor {
     input.click();
   }
 
-  async #insertImageFromFile(file, block) {
+  async insertImageFromFile(file, block) {
     this.imageBusy = true;
     try {
       const src = await fileToBannerDataURL(file); // downscales to a compact data URL
@@ -1971,7 +2305,7 @@ export class BlockEditor {
       .replace(/[\]\r\n]+/g, ' ')
       .trim();
     const img = makeBlock('image', '', { src, alt: cleanAlt });
-    const idx = this.#indexOf(block.id);
+    const idx = this.indexOfBlock(block.id);
     if (idx < 0) {
       this.blocks.push(img);
     } else if (block.type === 'paragraph' && block.text.trim() === '') {
@@ -1980,65 +2314,98 @@ export class BlockEditor {
       this.blocks.splice(idx + 1, 0, img);
     }
     // Guarantee a trailing text block to continue typing in.
-    if (this.#indexOf(img.id) === this.blocks.length - 1) {
+    if (this.indexOfBlock(img.id) === this.blocks.length - 1) {
       this.blocks.push(makeBlock('paragraph', ''));
     }
     this.selectedId = null;
     this.focusedId = null;
     this.#render();
-    this.#snapshot();
+    this.snapshot();
     this.onChange();
   }
 
   // === paste ==============================================================
 
-  #onPaste(e) {
-    const content = e.target.closest('.blk[contenteditable="true"]');
-    if (!content) return;
-    const block = this.#byId(content.closest('.blk-row').dataset.id);
-    if (!block) return;
-    const dt = e.clipboardData || window.clipboardData;
-    // Pasting an image file -> downscaled image block.
-    const imgFile = this.#imageFileFrom(dt);
-    if (imgFile) {
-      e.preventDefault();
-      this.#insertImageFromFile(imgFile, block);
-      return;
+  /** Copy and cut keep the formatting: Markdown as text, and HTML for other apps. */
+  #onCopy(e, cut = false) {
+    if (e.target.closest?.('th, td, input, textarea')) return;
+    const block = this.blockById(this.focusedId);
+    let markdown = '';
+    if (this.range.active) markdown = this.range.markdown();
+    else if (block && !MULTILINE.has(block.type)) {
+      const [part] = this.#stretches();
+      markdown = part ? part.block.text.slice(part.from, part.to) : '';
     }
+    if (!markdown) return;
     e.preventDefault();
-    const text = dt.getData('text/plain');
-    if (!text) return;
+    e.clipboardData.setData('text/plain', markdown);
+    e.clipboardData.setData('text/html', renderMarkdown(markdown, this.#renderOptions()));
+    if (!cut) return;
+    if (this.range.active) this.range.replace('');
+    else this.#insertText(this.contentOf(block.id), block, '');
+  }
 
-    // Inside code/raw: paste verbatim.
-    if (MULTILINE.has(block.type) || !text.includes('\n')) {
-      this.#insertText(content, block, text);
+  #onPaste(e) {
+    if (e.target.closest?.('th, td, input, textarea')) return;
+    const dt = e.clipboardData || window.clipboardData;
+    const file = this.imageFileFrom(dt);
+    const text = dt.getData('text/plain').replace(/\r\n?/g, '\n');
+    const whole = this.selectedIds.size > 0 || Boolean(this.selectedId);
+    if (!whole && !this.range.active && !e.target.closest('.blk[contenteditable="true"]')) return;
+    e.preventDefault();
+    if (!file && !text) return;
+    if (whole) {
+      // Over whole blocks: the pasted blocks take their place.
+      const blocks = this.commandBlocks();
+      const spot = makeBlock('paragraph', '');
+      this.blocks.splice(this.indexOfBlock(blocks.at(-1).id) + 1, 0, spot);
+      this.blocks = this.blocks.filter((block) => !blocks.includes(block));
+      this.#clearMultiSelectState();
+      this.selectedId = null;
+      this.dropFocusAndRender();
+      this.focusBlock(spot.id, 'start');
+    } else if (this.range.active) this.range.replace('');
+    const block = this.blockById(this.focusedId);
+    const content = block && this.contentOf(block.id);
+    if (!content) return;
+    // Pasting an image file -> downscaled image block.
+    if (file) {
+      this.insertImageFromFile(file, block);
       return;
     }
+    const { start, end } = this.#selection(content);
+    if (end > start && PASTED_URL.test(text.trim()) && this.canFormat()) this.link(text.trim());
+    // Inside code/raw: paste verbatim.
+    else if (MULTILINE.has(block.type) || !text.includes('\n')) this.#insertText(content, block, text);
+    else this.#pasteBlocks(block, start, end, text);
+  }
 
-    // Multi-line: explode into blocks via the same parser used on open.
-    const offset = this.#caretOffset(content);
-    const before = block.text.slice(0, offset);
-    const after = block.text.slice(offset);
-    const parsed = parse(text);
-    const idx = this.#indexOf(block.id);
-
-    // first parsed block merges into current (before + firstText)
-    const first = parsed.shift();
-    block.text = before + first.text;
-    if (first.type !== 'paragraph' && block.type === 'paragraph') {
-      block.type = first.type;
-      block.meta = { ...first.meta };
+  /** Several lines: read them as blocks, the way a note is opened. */
+  #pasteBlocks(block, start, end, text) {
+    const before = block.text.slice(0, start);
+    const after = block.text.slice(end);
+    const pasted = parse(text.replace(/\n+$/, ''));
+    const [first] = pasted;
+    const index = this.indexOfBlock(block.id);
+    let caret = pasted.at(-1);
+    if (!before && block.type === 'paragraph') this.blocks.splice(index, 1, ...pasted);
+    else {
+      block.text = before;
+      if (first.type === 'paragraph') {
+        block.text += first.text;
+        if (pasted.length === 1) caret = block;
+        pasted.shift();
+      }
+      this.blocks.splice(index + 1, 0, ...pasted);
     }
-    // trailing text becomes a final paragraph
-    const tail = makeBlock('paragraph', after);
-    const insert = [...parsed, tail];
-    this.blocks.splice(idx + 1, 0, ...insert);
-    this.focusedId = null;
-    this.#render();
-    const lastInserted = parsed.length ? parsed[parsed.length - 1] : block;
-    this.#focusBlock(lastInserted.id, 'end');
-    this.#snapshot();
-    this.onChange();
+    const offset = caret.text.length;
+    if (after) {
+      if (this.hasPlainText(caret) && caret.type !== 'code') caret.text += after;
+      else this.blocks.splice(this.indexOfBlock(caret.id) + 1, 0, makeBlock('paragraph', after));
+    }
+    this.dropFocusAndRender();
+    this.focusBlock(caret.id, offset);
+    this.snapshot();
   }
 
   // === drag reorder =======================================================
@@ -2075,12 +2442,12 @@ export class BlockEditor {
   #onDrop(e) {
     if (!this.dragId) {
       // External image file drop -> image block near the drop target.
-      const file = this.#imageFileFrom(e.dataTransfer);
+      const file = this.imageFileFrom(e.dataTransfer);
       if (file) {
         e.preventDefault();
         const row = e.target.closest('.blk-row');
-        const block = (row && this.#byId(row.dataset.id)) || this.blocks[this.blocks.length - 1];
-        this.#insertImageFromFile(file, block);
+        const block = (row && this.blockById(row.dataset.id)) || this.blocks[this.blocks.length - 1];
+        this.insertImageFromFile(file, block);
       }
       return;
     }
@@ -2089,12 +2456,12 @@ export class BlockEditor {
     if (row && row.dataset.id !== this.dragId) {
       const rect = row.getBoundingClientRect();
       const after = e.clientY > rect.top + rect.height / 2;
-      const from = this.#indexOf(this.dragId);
+      const from = this.indexOfBlock(this.dragId);
       const [moved] = this.blocks.splice(from, 1);
-      let to = this.#indexOf(row.dataset.id);
+      let to = this.indexOfBlock(row.dataset.id);
       if (after) to += 1;
       this.blocks.splice(to, 0, moved);
-      this.#snapshot();
+      this.snapshot();
       this.onChange();
     }
     this.#clearDrop();
@@ -2112,12 +2479,13 @@ export class BlockEditor {
   // === multi-block selection ==============================================
 
   #selectRangeTo(id) {
-    this.#syncFocused(); // don't lose the focused block's buffered text
+    this.syncFocused(); // don't lose the focused block's buffered text
     const anchor = this._selectAnchor || this.focusedId || this.selectedId || id;
-    const a = this.#indexOf(anchor);
-    const b = this.#indexOf(id);
+    const a = this.indexOfBlock(anchor);
+    const b = this.indexOfBlock(id);
     if (a < 0 || b < 0) return;
     this._selectAnchor = anchor;
+    this._selectHead = id;
     const [lo, hi] = a <= b ? [a, b] : [b, a];
     this.selectedIds = new Set(this.blocks.slice(lo, hi + 1).map((x) => x.id));
     this.focusedId = null;
@@ -2126,50 +2494,91 @@ export class BlockEditor {
     // Move focus to the (focusable) host so Backspace/Delete/Copy/Cut/Escape reach
     // #onKeydown — after a shift-click no contenteditable block holds focus.
     this.host.focus({ preventScroll: true });
+    this.selectionMoved();
   }
 
   #multiSelectKeydown(e) {
     const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
     if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
       this.#deleteSelected();
       return true;
     }
-    if (mod && e.key.toLowerCase() === 'c') {
+    if (mod && (key === 'c' || key === 'x')) {
       e.preventDefault();
       this.#copySelected();
+      if (key === 'x') this.#deleteSelected();
       return true;
     }
-    if (mod && e.key.toLowerCase() === 'x') {
+    if (command(e) && key === 'a') {
       e.preventDefault();
-      this.#copySelected();
-      this.#deleteSelected();
+      this.selectAllBlocks();
       return true;
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      this.#clearMultiSelect();
+      this.clearMultiSelect();
       return true;
     }
-    if (mod || e.key.startsWith('Arrow') || e.key === 'Shift') return false; // let modifiers/arrows pass
-    // Any other key clears the selection and proceeds normally.
-    this.#clearMultiSelect();
-    return false;
-  }
-
-  #selectedMarkdown() {
-    const chosen = this.blocks.filter((b) => this.selectedIds.has(b.id));
-    return serialize(chosen);
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      this.indentBlocks(this.commandBlocks(), e.shiftKey ? -1 : 1);
+      return true;
+    }
+    if (mod || e.altKey || e.key === 'Shift') return false; // let modifiers pass
+    if (e.key.startsWith('Arrow') || e.key === 'Enter') {
+      e.preventDefault();
+      const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+      if (e.shiftKey && e.key !== 'Enter') {
+        // The far end moves; the block the selection started from stays.
+        const head = this.indexOfBlock(this._selectHead ?? this._selectAnchor) + (back ? -1 : 1);
+        if (head >= 0 && head < this.blocks.length) this.#selectRangeTo(this.blocks[head].id);
+        return true;
+      }
+      const blocks = this.commandBlocks();
+      const target = back || e.key === 'Enter' ? blocks[0] : blocks.at(-1);
+      this.clearMultiSelect();
+      this.focusBlock(target.id, back ? 'start' : 'end');
+      return true;
+    }
+    if (e.key.length !== 1) return false;
+    // Typing takes the place of the selected blocks.
+    e.preventDefault();
+    const at = this.indexOfBlock(this.commandBlocks()[0].id);
+    const typed = makeBlock('paragraph', e.key);
+    this.blocks = this.blocks.filter((block) => !this.selectedIds.has(block.id));
+    this.blocks.splice(at, 0, typed);
+    this.#clearMultiSelectState();
+    this.dropFocusAndRender();
+    this.focusBlock(typed.id, 'end');
+    this.snapshot();
+    return true;
   }
 
   #copySelected() {
-    const md = this.#selectedMarkdown();
-    if (md && navigator.clipboard?.writeText) navigator.clipboard.writeText(md).catch(() => {});
+    const blocks = this.commandBlocks().map((block) => {
+      const { blockId: _blockId, ...meta } = block.meta ?? {};
+      return { ...block, meta };
+    });
+    const markdown = serialize(blocks);
+    if (!markdown || !navigator.clipboard) return;
+    const plain = () => navigator.clipboard.writeText?.(markdown).catch(() => {});
+    if (!window.ClipboardItem || !navigator.clipboard.write) return void plain();
+    const as = (type, text) => ({ [type]: new Blob([text], { type }) });
+    navigator.clipboard
+      .write([
+        new ClipboardItem({
+          ...as('text/plain', markdown),
+          ...as('text/html', renderMarkdown(markdown, this.#renderOptions())),
+        }),
+      ])
+      .catch(plain);
   }
 
   #deleteSelected() {
     if (!this.selectedIds.size) return;
-    const indices = [...this.selectedIds].map((id) => this.#indexOf(id)).filter((i) => i >= 0);
+    const indices = [...this.selectedIds].map((id) => this.indexOfBlock(id)).filter((i) => i >= 0);
     const firstIdx = Math.min(...indices);
     this.blocks = this.blocks.filter((b) => !this.selectedIds.has(b.id));
     if (this.blocks.length === 0) this.blocks.push(makeBlock('paragraph', ''));
@@ -2177,17 +2586,18 @@ export class BlockEditor {
     this.focusedId = null;
     this.#render();
     const target = this.blocks[Math.min(firstIdx, this.blocks.length - 1)];
-    if (target && !NONTEXT.has(target.type)) this.#focusBlock(target.id, 'start');
-    this.#snapshot();
+    if (target && !NONTEXT.has(target.type)) this.focusBlock(target.id, 'start');
+    this.snapshot();
     this.onChange();
   }
 
   #clearMultiSelectState() {
     this.selectedIds = new Set();
     this._selectAnchor = null;
+    this._selectHead = null;
   }
 
-  #clearMultiSelect() {
+  clearMultiSelect() {
     if (!this.selectedIds.size && !this._selectAnchor) return;
     this.#clearMultiSelectState();
     this.#render();
@@ -2195,11 +2605,11 @@ export class BlockEditor {
 
   // === undo / redo ========================================================
 
-  // #snapshot is called AFTER a mutation is applied, so it records the
+  // snapshot is called AFTER a mutation is applied, so it records the
   // PRE-mutation state (this.baseline) onto the undo stack, then advances the
   // baseline to the new current state. This keeps the undo stack holding states
   // the user was in *before* each edit (first Ctrl+Z actually reverts).
-  #snapshot(coalesce = false) {
+  snapshot(coalesce = false) {
     this.sourceDirty = true;
     const now = Date.now();
     if (coalesce && now - this.lastSnapshotAt < 500 && this.undoStack.length) {
@@ -2220,16 +2630,34 @@ export class BlockEditor {
 
   #undo() {
     if (!this.undoStack.length) return;
-    this.#syncFocused();
+    this.syncFocused();
     const prev = this.undoStack.pop();
     this.redoStack.push(this.#clone(this.blocks));
-    this.blocks = prev;
+    this.#restore(prev);
+  }
+
+  /** Show an earlier or later state, with the caret where it differs from this one. */
+  #restore(blocks) {
+    const before = this.blocks;
+    this.range.end();
+    this.blocks = blocks;
     this.sourceDirty = true;
-    this.baseline = this.#clone(prev);
+    this.baseline = this.#clone(blocks);
     this.focusedId = null;
     this.selectedId = null;
     this.#clearMultiSelectState(); // else a stale selection pins isEditing() true forever
     this.#render();
+    const at = blocks.findIndex(
+      (block, i) => before[i]?.id !== block.id || before[i].text !== block.text || before[i].type !== block.type,
+    );
+    const target = blocks[at < 0 ? blocks.length - 1 : at];
+    if (target && !NONTEXT.has(target.type) && target.type !== 'table') {
+      const old = before.find((block) => block.id === target.id)?.text ?? '';
+      let same = 0; // characters after the change
+      while (same < Math.min(old.length, target.text.length) && old.at(-1 - same) === target.text.at(-1 - same))
+        same += 1;
+      this.focusBlock(target.id, target.text.length - same);
+    }
     this.onChange();
   }
 
@@ -2237,17 +2665,10 @@ export class BlockEditor {
     if (!this.redoStack.length) return;
     const next = this.redoStack.pop();
     this.undoStack.push(this.#clone(this.blocks));
-    this.blocks = next;
-    this.sourceDirty = true;
-    this.baseline = this.#clone(next);
-    this.focusedId = null;
-    this.selectedId = null;
-    this.#clearMultiSelectState();
-    this.#render();
-    this.onChange();
+    this.#restore(next);
   }
 
   #clone(blocks) {
-    return blocks.map((b) => ({ id: b.id, type: b.type, text: b.text, meta: { ...b.meta } }));
+    return blocks.map((b) => ({ id: b.id, type: b.type, text: b.text, meta: { ...b.meta }, origin: b.origin }));
   }
 }

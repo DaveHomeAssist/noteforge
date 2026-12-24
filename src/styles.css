@@ -1252,6 +1252,29 @@ mark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The block being edited: markers stay out of sight until the caret reaches them */
+.lt-m {
+  display: none;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-style: normal;
+}
+.lt.is-open > .lt-m {
+  display: inline;
+}
+.blk[data-raw] a.lt {
+  cursor: text;
+}
+.lt-src {
+  color: var(--text-muted);
+}
+.markdown mark {
+  padding: 0.05em 0.15em;
+  border-radius: 3px;
+}
+.editor__blocks.is-ranging {
+  outline: none;
+}
 /* Placeholder in an empty, focused block */
 .blk:focus:empty::before {
   content: 'Type "/" for commands…';

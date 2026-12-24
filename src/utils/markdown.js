@@ -1,13 +1,14 @@
 // Markdown rendering with Obsidian-style [[wikilinks]].
 //
-// - `marked` handles standard markdown (headings, lists, code, tasks, tables…).
-// - A custom inline extension turns [[Target]] / [[Target|alias]] into anchors
-//   carrying a `data-wikilink` attribute, styled differently when the target
-//   note does not exist yet.
+// - markdown-html.js, NoteForge's own renderer, turns the text into HTML.
+// - [[Target]] / [[Target|alias]] become anchors carrying a `data-wikilink`
+//   attribute, styled differently when the target note does not exist yet.
 // - DOMPurify sanitizes the final HTML so note content can never inject script.
 
 import { escapeHtml, escapeAttr, normalizeTitle } from './helpers.js';
-import { parseWikilinks, extractWikilinks } from './wikilinks.js';
+import { extractWikilinks } from './wikilinks.js';
+import { inlineTokens, shownText } from './inline.js';
+import { inlineHtml, markdownHtml } from './markdown-html.js';
 import { splitFrontmatterSource } from './frontmatter-boundary.js';
 
 // Re-export so existing importers of markdown.js keep working.
@@ -27,68 +28,37 @@ export function setKnownTitles(titles) {
   knownTitles = new Set(Array.from(titles, normalizeTitle));
 }
 
-const wikilinkExtension = {
-  name: 'wikilink',
-  level: 'inline',
-  start(src) {
-    const link = src.indexOf('[[');
-    if (link < 0) return undefined;
-    return link > 0 && src[link - 1] === '!' ? link - 1 : link;
-  },
-  tokenizer(src) {
-    const token = parseWikilinks(src)[0];
-    if (token && token.start === 0) {
-      return {
-        type: 'wikilink',
-        raw: token.raw,
-        target: token.target,
-        alias: token.display || `${token.target}${token.fragment ? `#${token.fragment}` : ''}`,
-        fragment: token.fragment,
-        embedded: token.embedded,
-      };
-    }
-    return undefined;
-  },
-  renderer(token) {
-    if (token.embedded && token.fragment?.startsWith('^')) {
-      return (
-        transclusionRenderer?.(token, renderContexts.at(-1)) ||
-        `<aside class="transclusion transclusion--unavailable" role="note" contenteditable="false">Embedded block ${escapeHtml(token.target)}#${escapeHtml(token.fragment)}</aside>`
-      );
-    }
-    const exists = knownTitles.has(normalizeTitle(token.target));
-    const cls = exists ? 'wikilink' : 'wikilink wikilink--missing';
+/** One wikilink or embed as HTML. */
+function wikiHtml(link) {
+  if (link.embedded && link.fragment?.startsWith('^')) {
     return (
-      `<a href="#" class="${cls}" data-wikilink="${escapeAttr(token.target)}"${token.fragment ? ` data-fragment="${escapeAttr(token.fragment)}"` : ''}>` +
-      `${escapeHtml(token.alias)}</a>`
+      transclusionRenderer?.(link, renderContexts.at(-1)) ||
+      `<aside class="transclusion transclusion--unavailable" role="note" contenteditable="false">Embedded block ${escapeHtml(link.target)}#${escapeHtml(link.fragment)}</aside>`
     );
-  },
-};
+  }
+  const cls = knownTitles.has(normalizeTitle(link.target)) ? 'wikilink' : 'wikilink wikilink--missing';
+  return (
+    `<a href="#" class="${cls}" data-wikilink="${escapeAttr(link.target)}"${link.fragment ? ` data-fragment="${escapeAttr(link.fragment)}"` : ''}>` +
+    `${escapeHtml(shownText({ type: 'wiki', link }))}</a>`
+  );
+}
 
-let marked;
 let DOMPurify;
 let rendererReady = null;
-// Loads marked and DOMPurify on first use. Both are lazy chunks, so they no
-// longer count toward the startup shell; every importer awaits this once before
-// it renders (the app during startup, the test harness pages before they run).
+// Loads DOMPurify on first use. It is a lazy chunk, so it does not count toward
+// the startup shell; every importer awaits this once before it renders (the app
+// during startup, the test harness pages before they run).
 export function loadMarkdownRenderer() {
-  rendererReady ??= Promise.all([import('marked'), import('dompurify')]).then(([m, d]) => {
-    marked = m.marked;
-    DOMPurify = d.default;
-    configureRenderer();
+  rendererReady ??= import('dompurify').then((module) => {
+    DOMPurify = module.default;
+    configureSanitizer();
   });
   return rendererReady;
 }
-function configureRenderer() {
-  marked.use({
-    gfm: true,
-    breaks: true,
-    extensions: [wikilinkExtension],
-  });
-
+function configureSanitizer() {
   // Keep wikilink + task-list attributes through sanitization. DOMPurify's Node
   // export is an uninitialised factory when no DOM exists; pure Node services may
-  // import this module to register render hooks without ever rendering HTML.
+  // import this module to register render hooks without rendering HTML.
   if (typeof DOMPurify.addHook === 'function') {
     DOMPurify.addHook('afterSanitizeAttributes', (node) => {
       if (node.tagName === 'A' && node.getAttribute('data-wikilink') !== null) {
@@ -114,44 +84,31 @@ const PURIFY_CONFIG = {
   FORBID_ATTR: ['style'],
 };
 
-/** Render markdown (with wikilinks) to sanitized HTML. */
-export function renderMarkdown(md, options = {}) {
-  const split = splitFrontmatterSource(md);
-  const context = {
+/** Run one of the renderers with the note it belongs to, then sanitize. */
+function sanitized(options, html) {
+  renderContexts.push({
     resolveNote: options.resolveNote || null,
     sourceNoteId: options.sourceNoteId || null,
     maxDepth: Number.isInteger(options.maxDepth) ? Math.max(1, Math.min(options.maxDepth, 5)) : 5,
     depth: Number.isInteger(options.depth) ? options.depth : 0,
     chain: Array.isArray(options.chain) ? options.chain : [],
     budget: options.budget || { used: 0, max: 50 },
-  };
-  renderContexts.push(context);
+  });
   try {
-    return DOMPurify.sanitize(marked.parse(split.body || ''), PURIFY_CONFIG);
+    return DOMPurify.sanitize(html(), PURIFY_CONFIG);
   } finally {
     renderContexts.pop();
   }
 }
 
-const BLOCK_WRAPPERS = /^(P|LI|H1|H2|H3|H4|H5|H6|BLOCKQUOTE)$/;
+/** Render markdown (with wikilinks) to sanitized HTML. */
+export const renderMarkdown = (md, options = {}) =>
+  sanitized(options, () => markdownHtml(splitFrontmatterSource(md).body || '', { wiki: wikiHtml }));
 
-/**
- * Render a single block's inline markdown to sanitized HTML, stripping the
- * single outer block element that `marked` adds (so the caller's own row
- * element supplies the block semantics). Falls back to the full rendered HTML
- * when the result isn't a lone block wrapper (e.g. a table in a raw block).
- * Reuses the same marked + wikilink + DOMPurify pipeline — no new HTML paths.
- */
-export function renderInline(md, options = {}) {
-  const html = renderMarkdown(md, options);
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html;
-  const kids = tpl.content.children;
-  if (kids.length === 1 && BLOCK_WRAPPERS.test(kids[0].tagName)) {
-    return kids[0].innerHTML;
-  }
-  return html;
-}
+/** Render one block's inline markdown to sanitized HTML; the caller's own row
+ * supplies the block element. */
+export const renderInline = (md, options = {}) =>
+  sanitized(options, () => inlineHtml(inlineTokens(md), md, { wiki: wikiHtml }));
 
 /** First non-empty line, stripped of markdown heading syntax — a title guess. */
 export function deriveTitle(content) {
