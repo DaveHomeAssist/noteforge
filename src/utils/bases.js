@@ -168,7 +168,7 @@ export async function exportBase(db, collectionId) {
           widths: {},
         },
       ];
-  const { Document } = await loadYaml();
+  const { writeYaml } = await loadYaml();
   const doc = compact({
     filters: { and: ['file.inFolder(' + JSON.stringify(collection.title) + ')'] },
     formulas: Object.keys(formulas).length ? formulas : null,
@@ -176,7 +176,7 @@ export async function exportBase(db, collectionId) {
     views: all.map((v) => ({ ...writeView(v, collection, warn), noteforge: viewFields(v) })),
   });
   return {
-    text: new Document(doc).toString({ lineWidth: 0 }),
+    text: writeYaml(doc),
     name: collection.title + '.base',
     warnings: [...warnings],
   };
@@ -252,9 +252,13 @@ function readFilters(raw, warn) {
 
 /** Read .base text. Returns formulas and views, and says what could not be read. */
 export async function readBase(source) {
-  const { parseDocument } = await loadYaml();
-  const doc = parseDocument(String(source), { maxAliasCount: 0 });
-  const base = doc.errors.length ? null : doc.toJS({ maxAliasCount: 0 });
+  const { readYaml, plainObject } = await loadYaml();
+  let base = null;
+  try {
+    base = plainObject(readYaml(String(source).replace(/\r\n?/g, '\n'), { maxAliasCount: 0 }).value);
+  } catch {
+    // Said below.
+  }
   if (!base || typeof base !== 'object' || Array.isArray(base)) throw new Error('This is not a readable .base file.');
   const warnings = new Set();
   const warn = (m) => warnings.add(m);

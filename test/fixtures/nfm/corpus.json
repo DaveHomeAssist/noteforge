@@ -2255,9 +2255,9 @@
           "propertyTypes": {},
           "diagnostics": [
             {
-              "code": "BAD_INDENT",
-              "line": 2,
-              "column": 1
+              "code": "MISSING_CHAR",
+              "line": 1,
+              "column": 4
             }
           ]
         },
@@ -2509,7 +2509,7 @@
         "removeProperty": [
           {
             "key": "alpha",
-            "result": "---\nnoteforge_id: stable-1\nunknown:\n  keep: true\n---\r\nBody bytes  \r\n"
+            "result": "---\n# retained\nnoteforge_id: stable-1\nunknown:\n  keep: true\n---\r\nBody bytes  \r\n"
           },
           {
             "key": "noteforge_id",
