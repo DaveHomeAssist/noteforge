@@ -148,7 +148,7 @@ export class BlockRange {
       const over = document.elementFromPoint(event.clientX, event.clientY);
       const row = editor.ownRow(over);
       if (!row) {
-        // WebKit would go on with its own text selection and take the focus back.
+        // WebKit would go on with its own text selection.
         if (this.#beyond(over)) event.preventDefault();
         return;
       }
@@ -174,6 +174,8 @@ export class BlockRange {
       editor = editor.parent;
       const row = editor.ownRow(over);
       if (!row) continue;
+      // WebKit gives the focus back to a block that still holds the text selection.
+      window.getSelection().removeAllRanges();
       editor.selectSpan(id, row.dataset.id);
       return true;
     }

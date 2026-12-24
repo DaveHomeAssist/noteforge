@@ -270,6 +270,10 @@ test.describe('the offer', () => {
       await expect(offer).toContainText('a backup file is saved first');
       for (const theme of ['light', 'dark']) {
         await page.evaluate((mode) => window.app.theme.setMode(mode), theme);
+        // Colors on their way from one theme to the other are not what anyone reads.
+        await page.waitForFunction(() =>
+          document.getAnimations().every((animation) => !animation.pending && animation.playState !== 'running'),
+        );
         const { violations } = await new AxeBuilder({ page }).include('.storage-error--records').analyze();
         expect(violations.map((entry) => entry.id)).toEqual([]);
       }

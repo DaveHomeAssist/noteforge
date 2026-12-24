@@ -185,11 +185,21 @@ test('a drag that leaves a callout selects whole blocks around it', async () => 
   await mount('> [!note] inside\n\nmiddle\n\nlast');
   const from = await text(nest(0), 0).boundingBox();
   const to = await row('middle').boundingBox();
+  await page.evaluate(() => {
+    window.seen = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup', 'click', 'focusin', 'focusout'])
+      document.addEventListener(type, ({ target }) =>
+        window.seen.push(
+          `${type} ${target.className || target.nodeName} ${document.querySelectorAll('.blk-row--selected').length}`,
+        ),
+      );
+  });
   await page.mouse.move(from.x + 20, from.y + 10);
   await page.mouse.down();
   await page.mouse.move(to.x + 80, to.y + 10, { steps: 6 });
   await page.mouse.up();
-  await expect(page.locator('.blk-row--selected')).toHaveCount(2);
+  const seen = (await page.evaluate(() => window.seen)).join('\n');
+  await expect(page.locator('.blk-row--selected'), seen).toHaveCount(2);
   await press('Delete');
   expect(await markdown()).toBe('last');
 });
