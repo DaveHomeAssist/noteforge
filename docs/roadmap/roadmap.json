@@ -1,7 +1,7 @@
 {
  "meta": {
-  "App version": "1.5.0",
-  "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/0453b13\"><code>0453b13</code></a>",
+  "App version": "1.6.0",
+  "Baseline": "<a href=\"https://github.com/DaveHomeAssist/noteforge/commit/b387f3a\"><code>b387f3a</code></a>",
   "Claimable work": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/QUEUE.md\">QUEUE.md</a>",
   "Earlier program": "<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/SHIPPED_HISTORY.md\">shipped history</a>",
   "Last updated": "2026-12-23",
@@ -1287,7 +1287,7 @@
   {
    "gate": [
     {
-     "body_html": "Switching between six views on 500 pages takes under 100 ms; the recorded range is 30 to 89 ms.",
+     "body_html": "Switching between six views on 500 pages takes under 100 ms; with relations, rollups and formulas shown, medians were 13 to 51 ms in the browser tests.",
      "children": [],
      "derived": null,
      "evidence": [
@@ -1295,6 +1295,11 @@
        "kind": "commit",
        "ref": "3adc829",
        "url": "https://github.com/DaveHomeAssist/noteforge/commit/3adc829"
+      },
+      {
+       "kind": "commit",
+       "ref": "b265d40",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
       },
       {
        "kind": "doc",
@@ -1310,14 +1315,25 @@
      "title_html": ""
     },
     {
-     "body_html": "Relations and rollups update incrementally with zero manual refreshes; blocked with Q-009.",
+     "body_html": "Relations and rollups update incrementally with zero manual refreshes.",
      "children": [],
      "derived": null,
-     "evidence": [],
-     "status": "🔴",
-     "status_key": "blocked",
-     "status_kind": "blocked",
-     "status_label": "Blocked",
+     "evidence": [
+      {
+       "kind": "commit",
+       "ref": "b265d40",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+      },
+      {
+       "kind": "link",
+       "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068",
+       "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068"
+      }
+     ],
+     "status": "🌐",
+     "status_key": "live",
+     "status_kind": "landed",
+     "status_label": "Live or deployed",
      "title": "",
      "title_html": ""
     },
@@ -1325,11 +1341,22 @@
      "body_html": "Saved views survive backup, export and reload with zero loss.",
      "children": [],
      "derived": null,
-     "evidence": [],
-     "status": "🔵",
-     "status_key": "queued",
-     "status_kind": "open",
-     "status_label": "Planned or queued",
+     "evidence": [
+      {
+       "kind": "commit",
+       "ref": "b265d40",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+      },
+      {
+       "kind": "link",
+       "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068",
+       "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068"
+      }
+     ],
+     "status": "🌐",
+     "status_key": "live",
+     "status_kind": "landed",
+     "status_label": "Live or deployed",
      "title": "",
      "title_html": ""
     },
@@ -1337,11 +1364,22 @@
      "body_html": "An equipment record round trip keeps every ID, relation and unknown value.",
      "children": [],
      "derived": null,
-     "evidence": [],
-     "status": "🔵",
-     "status_key": "queued",
-     "status_kind": "open",
-     "status_label": "Planned or queued",
+     "evidence": [
+      {
+       "kind": "commit",
+       "ref": "b265d40",
+       "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+      },
+      {
+       "kind": "link",
+       "ref": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068",
+       "url": "https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068"
+      }
+     ],
+     "status": "🌐",
+     "status_key": "live",
+     "status_kind": "landed",
+     "status_label": "Live or deployed",
      "title": "",
      "title_html": ""
     }
@@ -1352,14 +1390,20 @@
     {
      "items": [
       {
-       "body_html": "Dave decides whether to raise the 290 KiB cap, which holds Q-008 to Q-011. About 1.0 KiB is left, and about 10 KiB of what it counts is not stored offline.",
+       "body_html": "Dave approved raising the 290 KiB cap to 312 KiB on December 23, after 11 KiB of savings. About 10 KiB of what it counts is not stored offline.",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🟣",
-       "status_key": "decision",
-       "status_kind": "blocked",
-       "status_label": "Decision required",
+       "evidence": [
+        {
+         "kind": "doc",
+         "ref": "docs/implementation/performance_budgets.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/implementation/performance_budgets.md"
+        }
+       ],
+       "status": "✅",
+       "status_key": "verified",
+       "status_kind": "closed",
+       "status_label": "Complete and verified",
        "title": "Precache budget",
        "title_html": "Precache budget"
       }
@@ -1496,99 +1540,233 @@
        "title_html": "Six view types"
       },
       {
-       "body_html": "Blocked by the precache budget decision (Q-008).",
+       "body_html": "Every view type has all three, and saved views keep them (Q-008).",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔴",
-       "status_key": "blocked",
-       "status_kind": "blocked",
-       "status_label": "Blocked",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/collections.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/collections.md"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Groups, hidden properties and templates",
        "title_html": "Groups, hidden properties and templates"
       },
       {
-       "body_html": "Blocked by the precache budget decision (Q-009).",
+       "body_html": "They are worked out when shown, update by themselves and are never stored (Q-009).",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔴",
-       "status_key": "blocked",
-       "status_kind": "blocked",
-       "status_label": "Blocked",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/collections.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/collections.md"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Relations, rollups and formulas",
        "title_html": "Relations, rollups and formulas"
       },
       {
-       "body_html": "Blocked by the precache budget decision (Q-010).",
+       "body_html": "Six kinds of problem, each with a one-press fix and Undo (Q-010).",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔴",
-       "status_key": "blocked",
-       "status_kind": "blocked",
-       "status_label": "Blocked",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/collections.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/collections.md"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Structure Health panel",
        "title_html": "Structure Health panel"
       },
       {
-       "body_html": "Blocked by the precache budget decision (Q-011).",
-       "children": [],
-       "derived": null,
-       "evidence": [],
-       "status": "🔴",
-       "status_key": "blocked",
-       "status_kind": "blocked",
-       "status_label": "Blocked",
-       "title": "Chart block and manual sibling order",
-       "title_html": "Chart block and manual sibling order"
-      }
-     ],
-     "log": false,
-     "title": "Collections",
-     "title_html": "Collections"
-    },
-    {
-     "items": [
-      {
-       "body_html": "Add a New collection button, menu entry and slash command (<a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md\">feedback note</a>, item 7).",
+       "body_html": "Bars or a line from a view, and siblings placed by drag or keyboard (Q-011).",
        "children": [],
        "derived": null,
        "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/collections.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/collections.md"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
+       "title": "Chart block and manual sibling order",
+       "title_html": "Chart block and manual sibling order"
+      },
+      {
+       "body_html": "A sidebar section, a menu entry and a slash command (Q-016; <a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md\">feedback note</a>, item 7).",
+       "children": [],
+       "derived": null,
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        },
         {
          "kind": "doc",
          "ref": "docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md",
          "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md"
         }
        ],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Visible way into Collections",
        "title_html": "Visible way into Collections"
       },
       {
-       "body_html": "Add OR groups, comparisons and relative dates.",
+       "body_html": "Any-of and all-of groups, comparisons, relative dates and formulas (Q-016).",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/collections.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/collections.md"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Richer filters",
        "title_html": "Richer filters"
       },
       {
-       "body_html": "Import and export table views as .base files.",
+       "body_html": "Views and formulas go to a .base file and back (Q-016).",
        "children": [],
        "derived": null,
-       "evidence": [],
-       "status": "🔵",
-       "status_key": "queued",
-       "status_kind": "open",
-       "status_label": "Planned or queued",
+       "evidence": [
+        {
+         "kind": "commit",
+         "ref": "0244c79",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/0244c79"
+        },
+        {
+         "kind": "commit",
+         "ref": "b265d40",
+         "url": "https://github.com/DaveHomeAssist/noteforge/commit/b265d40"
+        },
+        {
+         "kind": "doc",
+         "ref": "docs/spec/collections.md",
+         "url": "https://github.com/DaveHomeAssist/noteforge/blob/main/docs/spec/collections.md"
+        },
+        {
+         "kind": "link",
+         "ref": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0",
+         "url": "https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0"
+        }
+       ],
+       "status": "🌐",
+       "status_key": "live",
+       "status_kind": "landed",
+       "status_label": "Live or deployed",
        "title": "Obsidian Bases adapter",
        "title_html": "Obsidian Bases adapter"
       },
@@ -1612,23 +1790,23 @@
       }
      ],
      "log": false,
-     "title": "Not yet queued",
-     "title_html": "Not yet queued"
+     "title": "Collections",
+     "title_html": "Collections"
     }
    ],
    "name": "Collections and views",
    "name_html": "Collections and views",
    "notes_html": [],
    "progress": {
-    "closed": 0,
-    "landed": 6,
+    "closed": 1,
+    "landed": 13,
     "total": 14
    },
-   "status": "🟣",
-   "status_key": "decision",
-   "status_kind": "blocked",
-   "status_label": "Decision required",
-   "tag": "",
+   "status": "🌐",
+   "status_key": "live",
+   "status_kind": "landed",
+   "status_label": "Live or deployed",
+   "tag": "v1.6.0",
    "version": "2.3"
   },
   {
@@ -2559,9 +2737,9 @@
   "facts": [
    "Live: <a href=\"https://systembydave.com/noteforge/\">systembydave.com/noteforge</a>",
    "Copy: <a href=\"https://davehomeassist.github.io/noteforge/\">GitHub Pages mirror</a>",
-   "Notion parity: <a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md\">14 pass, 13 partial, 5 fail</a>",
-   "Startup shell: 74.7 of 98 KiB",
-   "Offline precache: about 1.0 KiB left of 290"
+   "Notion parity: <a href=\"https://github.com/DaveHomeAssist/noteforge/blob/main/docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md\">25 pass, 7 partial, 0 fail</a>",
+   "Startup shell: 77.0 of 98 KiB",
+   "Offline precache: 308.7 of 312 KiB"
   ],
   "heading": "Vision",
   "more_html": [

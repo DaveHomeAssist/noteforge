@@ -139,6 +139,8 @@ Exit criteria: all 425+ Node checks green on the record model; golden corpus byt
 
 ### Phase 3 — Collections and views (6–8 weeks)
 
+**Status: complete 2026-12-23 (v1.6.0).** Format and function list: [`docs/spec/collections.md`](../spec/collections.md). Offline limit raised to 312 KiB ([budget log](../implementation/performance_budgets.md)). [CI run](https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068).
+
 Goal: Notion-class databases on plain files. Closes the number-one competitive gap.
 
 Scope:

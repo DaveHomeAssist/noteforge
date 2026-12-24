@@ -9,7 +9,7 @@
 > 5. **Never run autonomously:** spending, destructive deletions, external sends, Notion writes (Dec 20 hold).
 
 - **Window:** Mon Dec 21, 2026 – Mon Jan 4, 2027 (2-week scope is an estimate; no capacity or ownership figure recorded)
-- **Baseline:** `main` at `da95829` (Release 1.4.0: Collections Sprint 1, Dec 20). Shell budget 98.0 KiB gzip (100,352 B); precache budget 290.0 KiB gzip (296,960 B, approved Dec 20).
+- **Baseline:** `main` at `da95829` (Release 1.4.0: Collections Sprint 1, Dec 20). Shell budget 98.0 KiB gzip (100,352 B); precache budget 290.0 KiB gzip (296,960 B, approved Dec 20). Since Release 1.6.0 (`b387f3a`, Dec 23) the precache budget is 312.0 KiB gzip (319,488 B, approved Dec 23).
 - **Box mirror:** `/home/box/Dave/queues/ground-lift.md` mirrors this file for box-level readers; this repo file is the source of truth.
 - **fmp-house-video:** no roadmap, backlog, queue, open items or Dependabot alerts (last change Sep 25, 2026); no sourced work for this window.
 
@@ -82,50 +82,50 @@
   - `done_when:` List, Gallery (cover and properties), Calendar (any date property) and Timeline (date range) can be saved as views, and switching between the six views takes under 100 ms on 500 pages.
   - `notes:` Source: Phase 3 "Views" and exit criteria. Done: `3adc829` on `main`; `shell` 73.3 / 98.0 KiB gzip (75,037 / 100,352 B), `precache` 289.9 / 290.0 KiB gzip (296,839 / 296,960 B, 121 B headroom); 596 unit tests + 38 Playwright feature E2E tests green (500-row view switching 30–89 ms across all 6 views); Deploy NoteForge green incl. deploy & release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51030146013
 
-- [ ] **Q-008** — Groups, hidden properties and per-view templates; views remain NFM notes
-  - `status:` `claimed`
+- [x] **Q-008** — Groups, hidden properties and per-view templates; views remain NFM notes
+  - `status:` `done`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
   - `lease_until:` `2026-12-25T12:00:00Z`
-  - `branch_or_pr:` `ci/check` at `b18f9f5`
+  - `branch_or_pr:` `main` at `b387f3a`
   - `done_when:` Grouping, hidden properties and per-view templates work in every view type, and saved views survive backup, export and reload.
-  - `notes:` Source: Phase 3. Depends on Q-007. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
+  - `notes:` Source: Phase 3. Depends on Q-007. Done: Every view type groups, hides properties and starts new notes from a template; saved views survive backup, export and reload with zero loss. Dave, 2026-12-23: "Finish Collections" and, for the offline limit, "Raise it to 312". Released as 1.6.0 and live on both sites. Format and rules: `docs/spec/collections.md`. Shell 77.0 of 98 KiB, precache 308.7 of 312 KiB. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 .
 
-- [ ] **Q-009** — Relations and rollups across collections; formulas in a sandboxed expression language
-  - `status:` `claimed`
+- [x] **Q-009** — Relations and rollups across collections; formulas in a sandboxed expression language
+  - `status:` `done`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
   - `lease_until:` `2026-12-25T12:00:00Z`
-  - `branch_or_pr:` `ci/check` at `b18f9f5`
+  - `branch_or_pr:` `main` at `b387f3a`
   - `done_when:` Relation, rollup and formula columns compute live values (no `eval`), and relations and rollups update incrementally when a linked row changes.
-  - `notes:` Source: Phase 3. Sprint 1 stores these column types but shows imported rollup/formula values read-only. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
+  - `notes:` Source: Phase 3. Sprint 1 stores these column types but shows imported rollup/formula values read-only. Done: Relations, 22 kinds of rollup and formulas are worked out when shown and never stored, so nothing needs a manual refresh; the formula language has its own parser and evaluator, no `eval`. An equipment record round trip keeps every ID, relation and unknown value. Dave, 2026-12-23: "Finish Collections" and, for the offline limit, "Raise it to 312". Released as 1.6.0 and live on both sites. Format and rules: `docs/spec/collections.md`. Shell 77.0 of 98 KiB, precache 308.7 of 312 KiB. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 .
 
-- [ ] **Q-010** — Structure Health panel
-  - `status:` `claimed`
+- [x] **Q-010** — Structure Health panel
+  - `status:` `done`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
   - `lease_until:` `2026-12-25T12:00:00Z`
-  - `branch_or_pr:` `ci/check` at `b18f9f5`
+  - `branch_or_pr:` `main` at `b387f3a`
   - `done_when:` Panel lists untyped notes, type mismatches, dangling links, duplicate IDs and orphaned children, each with a one-click fix that is undoable/revision-protected, with tests.
-  - `notes:` Source: Phase 3. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
+  - `notes:` Source: Phase 3. Done: The panel lists rows without properties, values that do not fit, links to missing notes, repeated IDs and notes without a parent; each has a one-press fix with Undo. Dave, 2026-12-23: "Finish Collections" and, for the offline limit, "Raise it to 312". Released as 1.6.0 and live on both sites. Format and rules: `docs/spec/collections.md`. Shell 77.0 of 98 KiB, precache 308.7 of 312 KiB. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 .
 
-- [ ] **Q-011** — Chart block bound to a view; manual sibling order in the tree
-  - `status:` `claimed`
+- [x] **Q-011** — Chart block bound to a view; manual sibling order in the tree
+  - `status:` `done`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
   - `lease_until:` `2026-12-25T12:00:00Z`
-  - `branch_or_pr:` `ci/check` at `b18f9f5`
+  - `branch_or_pr:` `main` at `b387f3a`
   - `done_when:` A chart block renders count/sum/group-by from a view as inline SVG, and tree siblings can be reordered with an insert-between drop line; both round-trip through NFM.
-  - `notes:` Source: Phase 3. Held pending Dave's precache budget decision (only 121 B of precache headroom left, 296,839 B / 296,960 B).
+  - `notes:` Source: Phase 3. Done: The chart block draws bars or a line from a view as inline SVG; siblings move by drag with a drop line or by Alt+Shift+Up and Down; both are kept in the note text. Dave, 2026-12-23: "Finish Collections" and, for the offline limit, "Raise it to 312". Released as 1.6.0 and live on both sites. Format and rules: `docs/spec/collections.md`. Shell 77.0 of 98 KiB, precache 308.7 of 312 KiB. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 .
 
-- [ ] **Q-016** — Visible way into Collections, richer filters, Obsidian Bases adapter
-  - `status:` `claimed`
+- [x] **Q-016** — Visible way into Collections, richer filters, Obsidian Bases adapter
+  - `status:` `done`
   - `claimed_by:` `claude:cloud`
   - `claimed_at:` `2026-12-23T10:24:22Z`
   - `lease_until:` `2026-12-25T12:00:00Z`
-  - `branch_or_pr:` `ci/check` at `b18f9f5`
+  - `branch_or_pr:` `main` at `b387f3a`
   - `done_when:` A New collection button, menu entry and slash command exist; filters support any-of groups, comparisons and relative dates; table views import from and export to `.base` files; tests cover each.
-  - `notes:` Source: ROADMAP.md Release 2.3 "Not yet queued" and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 7. Dave, 2026-12-23 5:19 AM ET: "Finish Collections".
+  - `notes:` Source: ROADMAP.md Release 2.3 "Not yet queued" and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 7. Dave, 2026-12-23 5:19 AM ET: "Finish Collections". Done: Sidebar section, menu entry and slash command; any-of and all-of filter groups, comparisons and relative dates; `.base` import and export. Medians for switching six views on 500 pages were 13 to 51 ms. Dave, 2026-12-23: "Finish Collections" and, for the offline limit, "Raise it to 312". Released as 1.6.0 and live on both sites. Format and rules: `docs/spec/collections.md`. Shell 77.0 of 98 KiB, precache 308.7 of 312 KiB. Deploy NoteForge green incl. deploy and release: https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 .
 
 - [x] **Q-012** — Notion-workflow parity checklist for Phase 2/3
   - `status:` `done`

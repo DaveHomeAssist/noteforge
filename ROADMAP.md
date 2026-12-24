@@ -2,8 +2,8 @@
 
 Owner: Dave Robertson
 Last updated: 2026-12-23
-Baseline: `0453b13`
-App version: 1.5.0
+Baseline: `b387f3a`
+App version: 1.6.0
 Numbering: Release 2.N is Phase N of the NoteForge 2 plan; shipped app versions are the git tags
 Scope and requirements: [NoteForge 2 phased plan](docs/roadmap/NOTEFORGE_2_ROADMAP.md)
 Claimable work: [QUEUE.md](QUEUE.md)
@@ -21,9 +21,9 @@ The confirmed long term target (Dave, 2026-10-17) is to support the database wor
 
 - Live: [systembydave.com/noteforge](https://systembydave.com/noteforge/)
 - Copy: [GitHub Pages mirror](https://davehomeassist.github.io/noteforge/)
-- Notion parity: [14 pass, 13 partial, 5 fail](docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md)
-- Startup shell: 74.7 of 98 KiB
-- Offline precache: about 1.0 KiB left of 290
+- Notion parity: [25 pass, 7 partial, 0 fail](docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md)
+- Startup shell: 77.0 of 98 KiB
+- Offline precache: 308.7 of 312 KiB
 
 ### Advantages
 
@@ -138,12 +138,13 @@ tag: v1.5.0
 
 ## Release 2.3: Collections and views
 
-status: 🟣
+status: 🌐
 goal: Give Notion-class databases a home on plain files.
+tag: v1.6.0
 
 ### Decision
 
-- [🟣] **Precache budget** — Dave decides whether to raise the 290 KiB cap, which holds Q-008 to Q-011. About 1.0 KiB is left, and about 10 KiB of what it counts is not stored offline.
+- [✅] **Precache budget** — Dave approved raising the 290 KiB cap to 312 KiB on December 23, after 11 KiB of savings. About 10 KiB of what it counts is not stored offline. <!-- evidence: docs/implementation/performance_budgets.md -->
 
 ### Collections
 
@@ -152,24 +153,21 @@ goal: Give Notion-class databases a home on plain files.
 - [🌐] **Table depth** — Columns resize and reorder, cells edit inline, and rows past 200 are virtualized. <!-- evidence: d5075f8 78411cf https://github.com/DaveHomeAssist/noteforge/actions/runs/51011447259 -->
 - [🌐] **Board drag** — Cards move between lanes by drag or keyboard. <!-- evidence: feb6c54 95578df https://github.com/DaveHomeAssist/noteforge/actions/runs/51022081897 -->
 - [🌐] **Six view types** — List, Gallery, Calendar and Timeline join Table and Board. <!-- evidence: 3adc829 https://github.com/DaveHomeAssist/noteforge/actions/runs/51030146013 -->
-- [🔴] **Groups, hidden properties and templates** — Blocked by the precache budget decision (Q-008).
-- [🔴] **Relations, rollups and formulas** — Blocked by the precache budget decision (Q-009).
-- [🔴] **Structure Health panel** — Blocked by the precache budget decision (Q-010).
-- [🔴] **Chart block and manual sibling order** — Blocked by the precache budget decision (Q-011).
-
-### Not yet queued
-
-- [🔵] **Visible way into Collections** — Add a New collection button, menu entry and slash command ([feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 7).
-- [🔵] **Richer filters** — Add OR groups, comparisons and relative dates.
-- [🔵] **Obsidian Bases adapter** — Import and export table views as .base files.
+- [🌐] **Groups, hidden properties and templates** — Every view type has all three, and saved views keep them (Q-008). <!-- evidence: 0244c79 b265d40 docs/spec/collections.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
+- [🌐] **Relations, rollups and formulas** — They are worked out when shown, update by themselves and are never stored (Q-009). <!-- evidence: 0244c79 b265d40 docs/spec/collections.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
+- [🌐] **Structure Health panel** — Six kinds of problem, each with a one-press fix and Undo (Q-010). <!-- evidence: 0244c79 b265d40 docs/spec/collections.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
+- [🌐] **Chart block and manual sibling order** — Bars or a line from a view, and siblings placed by drag or keyboard (Q-011). <!-- evidence: 0244c79 b265d40 docs/spec/collections.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
+- [🌐] **Visible way into Collections** — A sidebar section, a menu entry and a slash command (Q-016; [feedback note](docs/roadmap/EDITOR_FEEDBACK_AND_SHORTCUTS.md), item 7). <!-- evidence: 0244c79 b265d40 https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
+- [🌐] **Richer filters** — Any-of and all-of groups, comparisons, relative dates and formulas (Q-016). <!-- evidence: 0244c79 b265d40 docs/spec/collections.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
+- [🌐] **Obsidian Bases adapter** — Views and formulas go to a .base file and back (Q-016). <!-- evidence: 0244c79 b265d40 docs/spec/collections.md https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.6.0 -->
 - [🌐] **Changelog and release for the December 22 views** — Release 1.5.0 lists Q-005 to Q-007. <!-- evidence: https://github.com/DaveHomeAssist/noteforge/releases/tag/v1.5.0 -->
 
 ### Exit gate
 
-- [🌐] Switching between six views on 500 pages takes under 100 ms; the recorded range is 30 to 89 ms. <!-- evidence: 3adc829 docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md -->
-- [🔴] Relations and rollups update incrementally with zero manual refreshes; blocked with Q-009.
-- [🔵] Saved views survive backup, export and reload with zero loss.
-- [🔵] An equipment record round trip keeps every ID, relation and unknown value.
+- [🌐] Switching between six views on 500 pages takes under 100 ms; with relations, rollups and formulas shown, medians were 13 to 51 ms in the browser tests. <!-- evidence: 3adc829 b265d40 docs/roadmap/NOTION_WORKFLOW_PARITY_CHECKLIST.md -->
+- [🌐] Relations and rollups update incrementally with zero manual refreshes. <!-- evidence: b265d40 https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 -->
+- [🌐] Saved views survive backup, export and reload with zero loss. <!-- evidence: b265d40 https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 -->
+- [🌐] An equipment record round trip keeps every ID, relation and unknown value. <!-- evidence: b265d40 https://github.com/DaveHomeAssist/noteforge/actions/runs/51470586068 -->
 
 ## Release 2.4: Editor core
 
