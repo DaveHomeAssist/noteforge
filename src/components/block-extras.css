@@ -1,0 +1,169 @@
+/* Math, bookmarks, synced blocks and comments in the block editor. */
+.math {
+  display: block;
+  margin: 0.4em 0;
+  font-size: 1.15em;
+  overflow-x: auto;
+}
+.math merror {
+  color: var(--danger);
+}
+.math-left {
+  text-align: left;
+}
+.math-right {
+  text-align: right;
+}
+.blk-row--math > .blk-math {
+  flex: 1;
+  min-width: 0;
+  min-height: 1.65em;
+  cursor: text;
+}
+.blk-row--math:not(:focus-within) > .blk {
+  position: absolute;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.blk-row--math:focus-within {
+  flex-wrap: wrap;
+}
+.blk-row--math:focus-within > .blk-math {
+  flex-basis: 100%;
+  padding-left: 2.6em;
+}
+.bookmark {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bookmark:hover {
+  border-color: var(--border-strong);
+}
+.bookmark span,
+.bookmark small {
+  color: var(--text-muted);
+}
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2em;
+}
+.blk-synced {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+}
+.blk-side {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0.15em;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.blk-side:hover {
+  color: var(--text);
+  background: var(--bg-sunken);
+}
+.blk-side .icon {
+  width: 15px;
+  height: 15px;
+}
+.blk-popover {
+  position: fixed;
+  z-index: 60;
+  width: min(320px, calc(100vw - 16px));
+  max-height: min(420px, calc(100dvh - 16px));
+  overflow: auto;
+  padding: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.blk-popover input,
+.blk-popover textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+.blk-popover [role="option"] {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.blk-popover [aria-selected="true"],
+.blk-popover [role="option"]:hover {
+  background: var(--accent-weak);
+}
+.blk-popover form {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+.blk-popover [type="submit"] {
+  padding: 4px 12px;
+  font: inherit;
+  color: var(--color-on-accent);
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.blk-comment {
+  padding: 2px 4px 8px;
+}
+.blk-comment header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.blk-comment header button {
+  padding: 3px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.blk-comment header button:hover {
+  color: var(--danger);
+}
+.blk-comment p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

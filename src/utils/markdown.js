@@ -8,7 +8,7 @@
 import { escapeHtml, escapeAttr, normalizeTitle } from './helpers.js';
 import { extractWikilinks } from './wikilinks.js';
 import { inlineTokens, shownText } from './inline.js';
-import { inlineHtml, markdownHtml } from './markdown-html.js';
+import { inlineHtml, markdownHtml, wholeHtml } from './markdown-html.js';
 import { splitFrontmatterSource } from './frontmatter-boundary.js';
 
 // Re-export so existing importers of markdown.js keep working.
@@ -22,6 +22,12 @@ let transclusionRenderer = null;
 
 export function setTransclusionRenderer(renderer) {
   transclusionRenderer = typeof renderer === 'function' ? renderer : null;
+}
+
+let math = null;
+/** Formulas draw once their code is loaded; until then they show as source. */
+export function setMathRenderer(renderer) {
+  math = renderer;
 }
 
 export function setKnownTitles(titles) {
@@ -103,12 +109,12 @@ function sanitized(options, html) {
 
 /** Render markdown (with wikilinks) to sanitized HTML. */
 export const renderMarkdown = (md, options = {}) =>
-  sanitized(options, () => markdownHtml(splitFrontmatterSource(md).body || '', { wiki: wikiHtml }));
+  sanitized(options, () => markdownHtml(splitFrontmatterSource(md).body || '', { wiki: wikiHtml, math }));
 
 /** Render one block's inline markdown to sanitized HTML; the caller's own row
  * supplies the block element. */
 export const renderInline = (md, options = {}) =>
-  sanitized(options, () => inlineHtml(inlineTokens(md), md, { wiki: wikiHtml }));
+  sanitized(options, () => wholeHtml(md, { math }) ?? inlineHtml(inlineTokens(md), md, { wiki: wikiHtml }));
 
 /** First non-empty line, stripped of markdown heading syntax — a title guess. */
 export function deriveTitle(content) {

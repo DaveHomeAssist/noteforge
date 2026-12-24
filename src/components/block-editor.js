@@ -10,9 +10,9 @@
 
 import { parse, serialize, makeBlock, LIST_TYPES } from '../utils/blocks.js';
 import { listNumbers, makeCallout, makeColumns, makeToggle, makeUnder, nestOf, ownerOf } from '../utils/block-nest.js';
+import { readComments, splitComments, writeComments } from '../utils/block-comments.js';
 import { closeBlocks, openBlocks } from '../utils/block-source.js';
 import { inlineTokens, sourceOffset } from '../utils/inline.js';
-import { addLink, hasMark, toggleMark } from '../utils/inline-format.js';
 import { offsetIn, openMarks, showLive, textPosition } from '../utils/live-text.js';
 import { renderInline, renderMarkdown, setKnownTitles } from '../utils/markdown.js';
 import { escapeHtml, uid } from '../utils/helpers.js';
@@ -35,6 +35,12 @@ const MAC = /Mac|iP(?:hone|ad|od)/.test(navigator.platform);
 // Ctrl/⌘ + key (or Ctrl/⌘ + Shift + key) -> format command.
 /** The platform's own command key. On a Mac, Ctrl+letter belongs to the text system. */
 export const command = (e) => (MAC ? e.metaKey : e.ctrlKey);
+// The format commands load when a block is first edited; a key pressed before that waits.
+let formats = null;
+export const loadFormats = () =>
+  import('../utils/inline-format.js').then((module) => {
+    formats = module;
+  });
 const FORMAT_KEYS = { b: 'strong', i: 'em', u: 'u', e: 'code' };
 const FORMAT_SHIFT_KEYS = { s: 'del', x: 'del', h: 'mark' };
 const FORMAT_INPUTS = { formatBold: 'strong', formatItalic: 'em', formatUnderline: 'u', formatStrikeThrough: 'del' };
@@ -180,6 +186,22 @@ const SLASH_ITEMS = [
     hint: 'Blocks side by side',
     apply: { wrap: 'columns', count: 3 },
   },
+  {
+    key: 'math formula latex',
+    group: 'insert',
+    icon: 'sigma',
+    label: 'Math',
+    hint: 'A formula in LaTeX',
+    apply: { type: 'code', meta: { lang: 'math' }, text: '' },
+  },
+  {
+    key: 'bookmark',
+    group: 'insert',
+    icon: 'bookmark',
+    label: 'Bookmark',
+    hint: 'A web address as a card',
+    apply: { type: 'bookmark' },
+  },
   { key: 'image', group: 'insert', icon: 'image', label: 'Image', hint: 'Upload a picture', apply: { type: 'image' } },
 ];
 
@@ -251,6 +273,7 @@ export class BlockEditor {
     this.parent = opts.parent || null;
     this.parentBlock = opts.parentBlock || null;
     this.nests = new Map(); // block id -> { nest, kids }, for the blocks that hold others
+    this.busy = 0; // open popovers and synced blocks being edited
     this.titleId = null; // the toggle whose title has the caret
 
     this.#loadSource(opts.initialMarkdown || '');
@@ -311,6 +334,7 @@ export class BlockEditor {
       this.imageBusy ||
       this.tableEditing ||
       !!this.titleId ||
+      !!this.busy ||
       this.#kids().some((kid) => kid.isEditing())
     );
   }
@@ -356,6 +380,49 @@ export class BlockEditor {
     return block.meta.blockId;
   }
 
+  /** Comments on blocks of this note: { block, at, text }. */
+  get comments() {
+    return readComments(this.source.tail);
+  }
+
+  set comments(list) {
+    this.source.tail = this.tail + writeComments(list);
+    this.sourceDirty = true;
+    this.onChange();
+  }
+
+  /** Take blocks out, as one change that can be undone. */
+  removeBlocks(blocks) {
+    this.#clearMultiSelectState();
+    this.#remove(blocks);
+    this.dropFocusAndRender();
+  }
+
+  /** The whole note as Markdown, after a change to one of its blocks from elsewhere. */
+  replaceSource(markdown) {
+    return typeof markdown === 'string' && (this.applyMarkdown(markdown) || true);
+  }
+
+  /** Draw the blocks that show other notes' blocks again. */
+  redrawEmbeds() {
+    for (const block of this.blocks)
+      if (/!\[\[/.test(block.text) && block.id !== this.focusedId) this.#rerenderRowShell(block);
+  }
+
+  /** Draw the comment marks again, without taking the caret away. */
+  redrawComments() {
+    const { focusedId } = this;
+    if (!focusedId) return this.#render();
+    const offset = this.#caretOffset(this.contentOf(focusedId));
+    this.dropFocusAndRender();
+    this.focusBlock(focusedId, offset);
+  }
+
+  /** Whether a node belongs to a menu or bar this editor has open. */
+  isBusyWith(node) {
+    return Boolean(node && [this.menu?.el, this.toolbar?.el, this.blockActions?.el].some((box) => box?.contains(node)));
+  }
+
   /** Change one block from outside the editable text: a chart's settings, a link to a new collection. */
   setBlock(block, patch, index = null) {
     const here = this.blocks.includes(block);
@@ -385,9 +452,11 @@ export class BlockEditor {
   }
 
   #open(markdown) {
-    const { blocks, ...source } = openBlocks(markdown, { inside: Boolean(this.parent) });
+    const { body, comments } = this.parent ? { body: markdown, comments: '' } : splitComments(markdown);
+    const { blocks, eol, tail } = openBlocks(body, { inside: Boolean(this.parent) });
     this.blocks = blocks;
-    this.source = source;
+    this.tail = tail ?? '';
+    this.source = { eol, tail: this.tail + comments };
   }
 
   focusFirst() {
@@ -555,6 +624,7 @@ export class BlockEditor {
       for (const block of this.blocks) {
         this.host.appendChild(this.#buildRow(block, numbers));
       }
+      this.enhancer?.append?.(this.host, this);
     } finally {
       this.rendering = false;
     }
@@ -601,8 +671,13 @@ export class BlockEditor {
   }
 
   #renderOptions() {
+    // An embed from this same note shows what is typed now, not what was saved last.
+    const { root } = this;
     return {
-      resolveNote: this.resolveNote,
+      resolveNote: (title) => {
+        const note = this.resolveNote(title);
+        return note && note.id === this.noteId ? Object.create(note, { content: { value: root.markdown() } }) : note;
+      },
       sourceNoteId: this.noteId,
       maxDepth: 5,
     };
@@ -1298,7 +1373,7 @@ export class BlockEditor {
   /** True for a block whose text can be selected and formatted in part. */
   hasPlainText(block) {
     if (NONTEXT.has(block.type) || block.type === 'table' || block.type === 'raw') return false;
-    if (block.type === 'code') return block.meta?.lang !== 'nf-chart';
+    if (block.type === 'code') return block.meta?.lang !== 'nf-chart' && block.meta?.lang !== 'math';
     return !this.isNest(block);
   }
 
@@ -1357,6 +1432,7 @@ export class BlockEditor {
   }
 
   #onFocusIn(e) {
+    if (!formats) void loadFormats();
     this.#claim();
     if (this.range.active) return;
     const content = e.target.closest('.blk[contenteditable="true"]');
@@ -1550,6 +1626,11 @@ export class BlockEditor {
       e.preventDefault();
       if (format) this.format(format);
       else this.#showToolbar(/*link*/ true);
+      return;
+    }
+
+    if (cmd && e.shiftKey && key === 'm' && this.enhancer?.comment?.(this)) {
+      e.preventDefault();
       return;
     }
 
@@ -1799,25 +1880,28 @@ export class BlockEditor {
 
   /** Which marks the whole selection carries, for the toolbar. */
   activeMarks() {
+    if (!formats) return [];
     const parts = this.#stretches().filter(
       (part) => part.to > part.from && part.block.text.slice(part.from, part.to).trim(),
     );
     return ['strong', 'em', 'u', 'del', 'code', 'mark'].filter(
-      (kind) => parts.length && parts.every(({ block, from, to }) => hasMark(block.text, from, to, kind)),
+      (kind) => parts.length && parts.every(({ block, from, to }) => formats.hasMark(block.text, from, to, kind)),
     );
   }
 
   /** Turn bold, italic and the rest on or off for the selection, in one undo step. */
   format(kind) {
+    if (!formats) return void loadFormats().then(() => this.format(kind));
     this.#changeSelection(
-      (text, from, to, on) => toggleMark(text, from, to, kind, { on }),
+      (text, from, to, on) => formats.toggleMark(text, from, to, kind, { on }),
       !this.activeMarks().includes(kind),
     );
   }
 
   /** Link the selection to an address, or put a link at the caret. */
   link(href) {
-    this.#changeSelection((text, from, to) => addLink(text, from, to, href));
+    if (!formats) return void loadFormats().then(() => this.link(href));
+    this.#changeSelection((text, from, to) => formats.addLink(text, from, to, href));
   }
 
   #changeSelection(change, on) {
@@ -1879,7 +1963,7 @@ export class BlockEditor {
     const sel = window.getSelection();
     if (!sel.rangeCount || !this.host.contains(sel.anchorNode)) return null;
     const rect = sel.getRangeAt(0).getBoundingClientRect();
-    return rect.height ? rect : null;
+    return rect.height ? rect : (this.rowOf(this.focusedId)?.getBoundingClientRect() ?? null);
   }
 
   /** The block actions, for everything the selection touches. */
@@ -1892,9 +1976,15 @@ export class BlockEditor {
     this.#openBlockActions(block);
   }
 
-  async #showToolbar(link = false) {
+  /** Ask for an address beside the caret. */
+  askAddress(done) {
+    return this.#showToolbar(true, done);
+  }
+
+  async #showToolbar(link = false, done = null) {
     this.toolbar ??= new (await import('./block-toolbar.js')).BlockToolbar(this);
     if (this.destroyed) this.toolbar.destroy();
+    else if (done) this.toolbar.show({ link, done });
     else if (link || (this.range.press === null && this.canFormat())) this.toolbar.show({ link });
   }
 
@@ -1958,6 +2048,9 @@ export class BlockEditor {
       this.snapshot();
       return;
     }
+
+    // A synced block stays one block: Enter is a line break in it.
+    if (this.opts.single && !this.parent) return this.#insertText(content, block, '\n');
 
     block.text = before;
     let newType = 'paragraph';
@@ -2164,7 +2257,7 @@ export class BlockEditor {
 
   #onMouseDown(e) {
     // Let wikilink clicks navigate instead of entering edit mode.
-    if (e.target.closest('a[data-wikilink]')) {
+    if (e.target.closest('a[data-wikilink], a.bookmark')) {
       e.preventDefault();
       return;
     }
@@ -2209,6 +2302,12 @@ export class BlockEditor {
   }
 
   #onClick(e) {
+    const bookmark = e.target.closest('a.bookmark');
+    if (bookmark) {
+      e.preventDefault();
+      window.open(bookmark.href, '_blank', 'noopener');
+      return;
+    }
     const link = e.target.closest('a[data-wikilink]');
     if (link) {
       e.preventDefault();
@@ -2514,7 +2613,7 @@ export class BlockEditor {
     if (
       also.length &&
       typeof spec.text !== 'string' &&
-      !['collection', 'image', 'table'].includes(spec.type) &&
+      !['bookmark', 'collection', 'image', 'table'].includes(spec.type) &&
       !NONTEXT.has(spec.type)
     ) {
       for (const other of [block, ...also])
@@ -2524,6 +2623,11 @@ export class BlockEditor {
         });
       this.selectedIds = new Set([block, ...also].map((other) => other.id));
       this.#redrawWith([block, ...also]);
+      return;
+    }
+    if (spec.type === 'bookmark') {
+      this.#showText(content, block, block.text.length);
+      this.enhancer?.newBookmark?.(block, this);
       return;
     }
     if (spec.type === 'collection') {
@@ -2615,6 +2719,7 @@ export class BlockEditor {
         hint: 'Alt Shift ↓',
         disabled: !this.parent && first + this.withFamily(blocks).length === this.blocks.length,
       },
+      ...(this.enhancer?.blockActions?.(blocks, this) ?? []),
       { id: 'delete', icon: 'trash-2', label: 'Delete', danger: true },
     ].filter(Boolean);
     const box = el('div', 'blk-actions');
@@ -2644,7 +2749,11 @@ export class BlockEditor {
     });
     box.addEventListener('click', (e) => {
       const item = e.target.closest('[data-action]');
-      if (item && !item.disabled) this.#runBlockAction(item.dataset.action, blocks);
+      if (!item || item.disabled) return;
+      const { run } = actions.find((action) => action.id === item.dataset.action);
+      if (!run) return this.#runBlockAction(item.dataset.action, blocks);
+      this.#closeBlockActions();
+      run();
     });
     const outside = (e) => {
       if (!box.contains(e.target)) this.#closeBlockActions();

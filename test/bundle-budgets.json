@@ -72,11 +72,14 @@
       "gzipBudget": 22528
     },
     "properties": {
-      "description": "Properties view and the YAML frontmatter parser.",
+      "description": "Properties view and the YAML reader; the format commands, toolbar, comments and synced blocks of the editor.",
       "entries": [
         "src/app/phase5.js",
         "src/components/properties-view.js",
-        "src/utils/yaml.js"
+        "src/utils/yaml.js",
+        "src/utils/inline-format.js",
+        "src/components/block-toolbar.js",
+        "src/components/block-extras.js"
       ],
       "gzipBudget": 48128
     },

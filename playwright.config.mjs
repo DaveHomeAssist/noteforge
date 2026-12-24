@@ -46,6 +46,7 @@ export default defineConfig({
         "component-clarity.spec.mjs",
         "editor-core.spec.mjs",
         "editor-nest.spec.mjs",
+        "editor-blocks.spec.mjs",
         "editor-scale.spec.mjs",
         "identity-commit.spec.mjs",
         "editor-save-state.spec.mjs",

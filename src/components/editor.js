@@ -347,6 +347,16 @@ export class Editor {
       resolveNote: (title) => this.db.resolveTitle(title),
       noteId: note.id,
       noteTitle: note.title,
+      // Change another note: a synced block's original, or the note some blocks move to.
+      changeNote: (id, change) => {
+        this.db.onFlushDrafts?.();
+        const other = this.db.getNote(id);
+        const content = other && change(other.content);
+        if (typeof content !== 'string') return false;
+        other.update({ content });
+        this.db.saveNote(other);
+        return true;
+      },
       onStatus: (message) => this.actions.announce?.(message),
       enhancer: this.phase5Enhancer,
     });

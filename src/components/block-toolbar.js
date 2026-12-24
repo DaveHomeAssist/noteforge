@@ -59,7 +59,8 @@ export class BlockToolbar {
       event.preventDefault();
       const href = this.input.value.trim();
       this.#restore();
-      if (href) editor.link(href);
+      if (href) (this.done ?? ((address) => editor.link(address)))(href);
+      this.done = null;
     });
     this.onScroll = () => !this.el.hidden && this.#place();
     window.addEventListener('scroll', this.onScroll, true);
@@ -79,8 +80,9 @@ export class BlockToolbar {
     return this.el.contains(document.activeElement);
   }
 
-  show({ link = false } = {}) {
+  show({ link = false, done = null } = {}) {
     if (this.busy()) return;
+    this.done = done;
     const marks = this.editor.activeMarks();
     for (const button of this.el.querySelectorAll('[data-format]'))
       button.setAttribute('aria-pressed', String(marks.includes(button.dataset.format)));
