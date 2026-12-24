@@ -174,6 +174,7 @@ test('links for several blocks, and moving them to another note', async () => {
   await open('one\n\n- two\n\n  under\n\nthree', 'Old\n\n<!-- comment ^x 2026-12-24T09:00:00Z: kept last -->\n');
   await page.evaluate(() => window.editor.selectBlocks(window.editor.blocks.slice(0, 2).map((block) => block.id)));
   await action('Move to note…');
+  await expect(page.getByRole('combobox', { name: 'Move to note' })).toBeFocused();
   await page.keyboard.type('the');
   await press('Enter');
   expect(await markdown()).toBe('three');

@@ -193,11 +193,17 @@ export function editSynced(editor, row, link) {
       if (!host.contains(document.activeElement) && !inner.isBusyWith(document.activeElement)) finish(true);
     });
   });
-  host.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    event.preventDefault();
-    finish(true);
-  });
+  // Before the inner editor, where Escape selects the block. An open menu closes first.
+  host.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || inner.menu) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(true);
+    },
+    true,
+  );
   inner.focusEdge('end');
 }
 
