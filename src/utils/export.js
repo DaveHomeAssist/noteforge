@@ -45,6 +45,9 @@ export function buildNoteHtmlDoc(title, innerHtml) {
   th, td { border: 1px solid #d0d3da; padding: 6px 10px; }
   img { max-width: 100%; height: auto; }
   hr { border: none; border-top: 1px solid #d0d3da; }
+  .columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2em; }
+  .bookmark { display: grid; padding: 10px 14px; color: inherit; text-decoration: none; border: 1px solid #d0d3da; border-radius: 8px; }
+  .math { display: block; margin: 0.8em 0; overflow-x: auto; }
   .wikilink { color: inherit; text-decoration: underline dotted; }
   footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #d0d3da; font-size: 0.85em; opacity: 0.6; }
   @media (prefers-color-scheme: dark) {
