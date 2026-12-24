@@ -5,9 +5,6 @@
 import { normalizeTitle } from './helpers.js';
 import { splitFrontmatterSource } from './frontmatter-boundary.js';
 
-// Kept for the marked inline tokenizer. Anchored consumers should check index 0.
-export const WIKILINK_RE = /!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/;
-
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>()]+/giu;
 
 function escapedAt(source, index) {

@@ -1,0 +1,69 @@
+.blk-toolbar {
+  position: fixed;
+  z-index: 59;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.blk-toolbar[hidden],
+.blk-toolbar__link[hidden] {
+  display: none;
+}
+.blk-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.blk-toolbar button:hover {
+  background: var(--bg-sunken);
+}
+.blk-toolbar button[aria-pressed="true"] {
+  background: var(--accent-weak);
+  color: var(--accent);
+}
+.blk-toolbar .icon {
+  width: 16px;
+  height: 16px;
+}
+.blk-toolbar__link {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+}
+.blk-toolbar__link input {
+  width: 200px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .blk-toolbar button,
+  .blk-toolbar__link input {
+    min-width: 40px;
+    height: 40px;
+  }
+  .blk-toolbar__link input {
+    font-size: 16px;
+  }
+}

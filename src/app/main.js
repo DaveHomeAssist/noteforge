@@ -1823,12 +1823,19 @@ class App {
       } else if (mod && e.key.toLowerCase() === 'g') {
         e.preventDefault();
         this.toggleGraph();
-      } else if (e.altKey && e.key === 'ArrowLeft') {
+      } else if (
+        e.altKey &&
+        !e.shiftKey &&
+        !e.defaultPrevented &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+        // On a Mac, Option+arrow moves by word while typing.
+        !(
+          /Mac/.test(navigator.platform) &&
+          /** @type {HTMLElement} */ (e.target).closest?.('input, textarea, [contenteditable]')
+        )
+      ) {
         e.preventDefault();
-        void this.goBack();
-      } else if (e.altKey && e.key === 'ArrowRight') {
-        e.preventDefault();
-        void this.goForward();
+        void (e.key === 'ArrowLeft' ? this.goBack() : this.goForward());
       } else if (e.key === 'Escape') {
         if (!this.el.menuDropdown.hidden) {
           this.#closeMenu();
