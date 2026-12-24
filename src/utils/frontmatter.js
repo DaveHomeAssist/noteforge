@@ -1,6 +1,7 @@
 // Lossless leading-frontmatter boundary and the only adapter allowed to load
-// `yaml`. Recognition stays synchronous and tiny for the editor; standards-
-// compliant parsing/editing is lazy so the dependency never joins the app shell.
+// yaml.js. Recognition stays synchronous and tiny for the editor; parsing and
+// editing are lazy, so they never join the app shell. An edit changes the lines of
+// its own property only.
 
 import { splitFrontmatterSource } from './frontmatter-boundary.js';
 export { splitFrontmatterSource } from './frontmatter-boundary.js';
@@ -23,15 +24,9 @@ export class FrontmatterError extends Error {
 let yamlModule;
 export const loadYaml = () => (yamlModule ||= import('./yaml.js'));
 
-function diagnostic(error, lineCounter = null) {
-  const position = Number.isFinite(error?.pos?.[0]) && lineCounter ? lineCounter.linePos(error.pos[0]) : null;
-  return Object.freeze({
-    code: error?.code || 'invalid_yaml',
-    message: error?.message || String(error),
-    line: position?.line || null,
-    column: position?.col || null,
-  });
-}
+const diagnostic = (code, message, { line, column } = { line: 1, column: 1 }) =>
+  Object.freeze({ code, message, line, column });
+const yamlText = (split) => split.yaml.replace(/\r\n/g, '\n');
 
 /** Parse a recognized leading document without interpreting custom tags. */
 export async function parseFrontmatter(markdown) {
@@ -46,84 +41,25 @@ export async function frontmatterReader() {
 }
 
 function parseSplit(split, yaml) {
-  if (!split.hasFrontmatter) {
-    return Object.freeze({ status: 'none', split, properties: new Map(), document: null, diagnostics: [] });
-  }
-  if (split.raw.length > MAX_FRONTMATTER_BYTES) {
-    return Object.freeze({
-      status: 'invalid',
-      split,
-      properties: new Map(),
-      document: null,
-      diagnostics: [
-        Object.freeze({
-          code: 'frontmatter_too_large',
-          message: `Frontmatter exceeds ${MAX_FRONTMATTER_BYTES.toLocaleString()} bytes.`,
-          line: 1,
-          column: 1,
-        }),
-      ],
-    });
-  }
-
-  const { LineCounter, isMap, parseDocument } = yaml;
-  const lineCounter = new LineCounter();
-  let document;
+  const result = (status, properties = new Map(), diagnostics = []) =>
+    Object.freeze({ status, split, properties, diagnostics });
+  if (!split.hasFrontmatter) return result('none');
+  if (split.raw.length > MAX_FRONTMATTER_BYTES)
+    return result('invalid', undefined, [
+      diagnostic('frontmatter_too_large', `Frontmatter exceeds ${MAX_FRONTMATTER_BYTES.toLocaleString()} bytes.`),
+    ]);
+  const source = yamlText(split);
   try {
-    document = parseDocument(split.yaml, {
-      version: '1.2',
-      schema: 'core',
-      customTags: [],
-      merge: false,
-      resolveKnownTags: false,
-      strict: true,
-      stringKeys: true,
-      uniqueKeys: true,
-      keepSourceTokens: true,
-      lineCounter,
-      logLevel: 'silent',
-    });
+    // Maps keep prototype-shaped keys away from object prototypes; the alias cap
+    // bounds how far aliases can expand.
+    const { value } = yaml.readYaml(source, { maxAliasCount: 20 });
+    if (value === null || value instanceof Map) return result('valid', value ?? undefined);
+    return result('invalid', undefined, [
+      diagnostic('mapping_required', 'Frontmatter must be a YAML mapping of property names to values.'),
+    ]);
   } catch (error) {
-    return Object.freeze({
-      status: 'invalid',
-      split,
-      properties: new Map(),
-      document: null,
-      diagnostics: [diagnostic(error, lineCounter)],
-    });
-  }
-  const errors = [
-    ...(document.errors || []),
-    ...(document.warnings || []).filter((warning) => warning?.code === 'TAG_RESOLVE_FAILED'),
-  ];
-  if (errors.length || (document.contents !== null && !isMap(document.contents))) {
-    const diagnostics = errors.length
-      ? errors.map((error) => diagnostic(error, lineCounter))
-      : [
-          Object.freeze({
-            code: 'mapping_required',
-            message: 'Frontmatter must be a YAML mapping of property names to values.',
-            line: 1,
-            column: 1,
-          }),
-        ];
-    return Object.freeze({ status: 'invalid', split, properties: new Map(), document, diagnostics });
-  }
-
-  try {
-    // Map output prevents prototype-shaped keys from mutating object prototypes;
-    // the alias cap bounds YAML expansion work.
-    const value = document.toJS({ mapAsMap: true, maxAliasCount: 20 });
-    const properties = value instanceof Map ? value : new Map();
-    return Object.freeze({ status: 'valid', split, properties, document, diagnostics: [] });
-  } catch (error) {
-    return Object.freeze({
-      status: 'invalid',
-      split,
-      properties: new Map(),
-      document,
-      diagnostics: [diagnostic(error, lineCounter)],
-    });
+    if (!(error instanceof yaml.YamlError)) throw error;
+    return result('invalid', undefined, [diagnostic(error.code, error.message, yaml.placeOf(source, error.pos))]);
   }
 }
 
@@ -216,9 +152,7 @@ export async function setFrontmatterProperty(markdown, key, value, { type = null
     throw new FrontmatterError('immutable_property', 'noteforge_id is immutable in the property editor.');
   }
 
-  const { Document } = await loadYaml();
-  const document = parsed.status === 'valid' ? parsed.document : new Document(new Map(), null, { version: '1.2' });
-  document.set(property, normalized);
+  const { editYaml } = await loadYaml();
   const base =
     parsed.status === 'valid'
       ? parsed
@@ -226,7 +160,8 @@ export async function setFrontmatterProperty(markdown, key, value, { type = null
           ...parsed,
           split: { ...parsed.split, closing: '---', separator: parsed.split.newline, body: parsed.split.body },
         };
-  return composeSource(base, document.toString({ lineWidth: 0, directives: false }));
+  const source = parsed.status === 'valid' ? yamlText(parsed.split) : '';
+  return composeSource(base, editYaml(source, property, normalized ?? null));
 }
 
 /** `repair` lets Structure Health take a duplicated identity off the later note; nothing else may. */
@@ -241,8 +176,9 @@ export async function removeFrontmatterProperty(markdown, key, { repair = false 
       diagnostics: parsed.diagnostics,
     });
   }
-  parsed.document.delete(property);
-  return composeSource(parsed, parsed.document.toString({ lineWidth: 0, directives: false }));
+  if (!parsed.properties.has(property)) return String(markdown ?? '');
+  const { editYaml } = await loadYaml();
+  return composeSource(parsed, editYaml(yamlText(parsed.split), property, undefined));
 }
 
 /** Rename one property where it stands, keeping its value, position and comments. */
@@ -254,9 +190,8 @@ export async function renameFrontmatterProperty(markdown, from, to) {
   if (parsed.status !== 'valid' || !parsed.properties.has(from)) return String(markdown ?? '');
   if (parsed.properties.has(property))
     throw new FrontmatterError('duplicate_key', `A property named ${property} already exists.`);
-  const pair = parsed.document.contents.items.find((item) => String(item.key.value) === from);
-  pair.key.value = property;
-  return composeSource(parsed, parsed.document.toString({ lineWidth: 0, directives: false }));
+  const { editYaml } = await loadYaml();
+  return composeSource(parsed, editYaml(yamlText(parsed.split), from, null, { rename: property }));
 }
 
 export function aliasesFromProperties(properties) {
