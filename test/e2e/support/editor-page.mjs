@@ -8,7 +8,9 @@ let errors;
 /** Open a fresh page for every test of a spec, and fail a test on any runtime error. */
 export function useEditorPage(assign) {
   test.beforeEach(async ({ browser }) => {
-    page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+    const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+    page = await context.newPage();
+    page.setDefaultTimeout(15_000);
     assign(page);
     errors = [];
     captureRuntimeErrors(page, errors);
@@ -38,7 +40,7 @@ export function useEditorPage(assign) {
   });
 
   test.afterEach(async () => {
-    await page.close();
+    await page.context().close();
     expect(errors).toEqual([]);
   });
 }

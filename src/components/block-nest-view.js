@@ -39,7 +39,8 @@ function toggle(editor, block, nest, isOpen) {
   const arrow = el('button', 'blk-toggle__arrow');
   arrow.type = 'button';
   arrow.setAttribute('aria-expanded', String(isOpen));
-  arrow.setAttribute('aria-label', `${isOpen ? 'Close' : 'Open'} ${nest.title || 'toggle'}`);
+  const named = (title) => arrow.setAttribute('aria-label', `${isOpen ? 'Close' : 'Open'} ${title || 'toggle'}`);
+  named(nest.title);
   arrow.innerHTML = icon('chevron-right');
   arrow.addEventListener('click', () => {
     editor.setOpen(block, !isOpen);
@@ -65,7 +66,10 @@ function toggle(editor, block, nest, isOpen) {
     const text = event.clipboardData.getData('text/plain').replace(/\s+/g, ' ');
     document.execCommand('insertText', false, text);
   });
-  title.addEventListener('input', () => editor.changeNest(block, { title: title.textContent }, /*coalesce*/ true));
+  title.addEventListener('input', () => {
+    editor.changeNest(block, { title: title.textContent }, /*coalesce*/ true);
+    named(title.textContent.trim());
+  });
   title.addEventListener('keydown', (event) => {
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const sel = window.getSelection();
