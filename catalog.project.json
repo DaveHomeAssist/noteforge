@@ -10,7 +10,6 @@
   "techStack": [
     "Vanilla JavaScript (ES modules)",
     "Vite 8",
-    "marked",
     "DOMPurify",
     "yaml",
     "IndexedDB",

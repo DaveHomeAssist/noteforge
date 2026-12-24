@@ -30,7 +30,7 @@ Three independent parsers read NFM; they do not share a lexer:
 |---|---|---|
 | `src/utils/blocks.js` | Editor block model, lossless-ish round trip | `parse`, `serialize` |
 | `src/utils/wikilinks.js`, `headings.js`, `tasks.js`, `calendar.js`, `block-links.js` | Derived indexes (links, anchors, tasks, dates, block ids) | `parseWikilinks`, `extractHeadings`, `extractTasks`, `resolveBlockId` |
-| `src/utils/markdown.js` (+ `marked`, DOMPurify) | Read-only HTML | `renderMarkdown`, `renderInline` |
+| `src/utils/inline.js`, `markdown-html.js`, `markdown.js` (+ DOMPurify) | Inline tokens for the editor and the format commands, and read-only HTML | `inlineTokens`, `markdownHtml`, `renderMarkdown`, `renderInline` |
 
 Where they disagree, §18 records it. A conforming implementation must reproduce
 each parser's behavior for its own consumers, not reconcile them.
@@ -187,14 +187,14 @@ Not a link (candidate skipped, scanning resumes after it):
 lower-cased); the first spelling wins. Resolution in `src/core/database.js:
 resolveTitleResult` uses the same key: canonical title first, then a unique alias.
 
-Rendering (`markdown.js:wikilinkExtension`): `<a href="#" class="wikilink[ wikilink--missing]" data-wikilink="Target" data-fragment="frag">text</a>`
+Rendering (`markdown.js`): `<a href="#" class="wikilink[ wikilink--missing]" data-wikilink="Target" data-fragment="frag">text</a>`
 where text is `display` or `Target#fragment` (an empty `display` or `fragment`
 falls back to the bare target and omits `data-fragment`); `wikilink--missing`
 when the normalized target is not in `setKnownTitles`. Rename rewrites replace only
 `targetStart..targetEnd` (`wikilinks.js:rewriteWikilinkTargets`).
 
-Limitation: `WIKILINK_RE` (exported for the tokenizer's `start`) is looser than
-`parseWikilinks`; the tokenizer only accepts a token at index 0.
+The inline tokenizer (§19) calls `parseWikilinks`, so a link is the same thing in
+the index, in the rendered note and in the block being edited.
 
 ## 6. Embeds / transclusions
 
@@ -385,8 +385,8 @@ continuation (`> a\nb`) is a quote followed by a paragraph.
 
 ## 16. Escaping and sanitization — `markdown.js`
 
-- `marked` runs with `gfm: true`, `breaks: true` (single newline → `<br>`), plus
-  the `wikilink` inline extension. Frontmatter is stripped before rendering.
+- `markdown-html.js:markdownHtml` writes the HTML (§20). Frontmatter is stripped
+  before rendering.
 - `DOMPurify.sanitize(html, PURIFY_CONFIG)` with
   `ADD_TAGS: ['details', 'summary', 'aside']` and
   `ADD_ATTR: ['data-wikilink', 'data-fragment', 'target', 'rel', 'open', 'contenteditable', 'role', 'aria-label']`.
@@ -442,6 +442,52 @@ ISO interval, `2026-12-01/2026-12-05`. Contract:
 5. Trailing `#`s: stripped by `headings.js`, kept by `blocks.js`.
 6. Frontmatter: `blocks.js:parse` sees delimiters as dividers; only callers that split first are lossless.
 7. `removeFrontmatterProperty` of the last key writes `{}`.
+
+## 19. Inline marks — `inline.js:inlineTokens`
+
+One tokenizer reads the inline half of a block. The rendered block, the block
+being edited (`live-text.js`), copy, export and the format commands
+(`inline-format.js`) all use its tokens. A token knows its place in the source:
+`[start, end)` is the whole token, `[from, to)` is what stands between its
+markers, and children cover `[from, to)` without a gap.
+
+| Mark | Read | Written by the format commands |
+|---|---|---|
+| Bold | `**text**`, `__text__`, `<b>`, `<strong>` | `**text**` |
+| Italic | `*text*`, `_text_`, `<i>`, `<em>` | `*text*` |
+| Strikethrough | `~~text~~`, `~text~`, `<s>`, `<del>` | `~~text~~` |
+| Highlight | `==text==`, `<mark>` | `==text==` |
+| Underline | `<u>text</u>` | `<u>text</u>` |
+| Code | `` `text` ``, longer runs of backticks | `` `text` `` |
+| Link | `[text](address "title")`, `<https://…>`, a bare `https://…`, `www.…` or mail address | `[text](address)` |
+| Wikilink, embed | §5, §6 | `[[Note]]` |
+
+Rules:
+
+- `*`, `_`, `~` and `=` runs open and close by the CommonMark flanking rules, so
+  `a * b`, `snake_case_name` and `a == b` stay text.
+- Code, links, wikilinks and HTML tags win over marks. Nothing inside code is read.
+- A backslash before punctuation makes it plain text (`\*`).
+- A format command changes only the markers of the selection's own marks. Spaces at
+  either end of a selection stay outside the mark. Removing a mark accepts every
+  spelling in the Read column.
+- A command that would change the visible text does nothing.
+
+## 20. Rendering — `markdown-html.js:markdownHtml`
+
+CommonMark blocks with the GFM additions: tables, task lists, strikethrough and
+bare links. A single newline is a line break (`<br>`). `==text==` is `<mark>`.
+The output is not sanitized; `markdown.js` passes it through DOMPurify (§16).
+
+`test/editor-core.test.mjs` compares this renderer with the `marked` package, which
+is a development dependency only, on the corpus and on 5,000 generated notes. The
+known differences are on purpose:
+
+- Two spaces are enough to nest a list under `1. item`, because the block model
+  (§15) nests at two spaces. CommonMark asks for three.
+- A one-column row such as `| - | - |` over `---` is read as text, not as a table
+  with a different number of columns.
+- No extra `<br>` before the end of a quoted line.
 
 ## Appendix A — corpus format
 

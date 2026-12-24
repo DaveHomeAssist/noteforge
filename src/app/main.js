@@ -166,7 +166,7 @@ class App {
   }
 
   async #init() {
-    // Start loading the Markdown renderer (marked + DOMPurify, lazy chunks)
+    // Start loading the Markdown renderer (DOMPurify, a lazy chunk)
     // alongside the vault load; awaited before the first note renders.
     const rendererReady = loadMarkdownRenderer();
     rendererReady.catch(() => {});
