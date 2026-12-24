@@ -471,7 +471,7 @@ test('an adjacent failed lazy stylesheet requires reload instead of opening an u
   browser,
 }) => {
   const { context, page, errors } = await launch(browser, async (page) => {
-    await page.route(/\/assets\/settings-view-[^/]+\.css$/, (route) => route.abort('failed'));
+    await page.route(/\/assets\/settings-ui-[^/]+\.css$/, (route) => route.abort('failed'));
   });
   try {
     for (let attempt = 0; attempt < 2; attempt++) {

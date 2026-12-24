@@ -31,7 +31,7 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 ### Changed
 - Notion import keeps both ends of a date range.
 - Dialogs that open on demand download as one file per group, which saves about
-  9 KiB offline. The offline limit rose from 290 KiB to 312 KiB to hold
+  11 KiB offline. The offline limit rose from 290 KiB to 312 KiB to hold
   Collections (approved 2026-12-23).
 - A view keeps its scroll position when a row changes.
 

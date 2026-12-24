@@ -119,10 +119,7 @@ export class Phase4Controller {
   prepareQuickCapture() {
     if (this.quickCapture) return Promise.resolve(this.quickCapture);
     if (this.quickCaptureReady) return this.quickCaptureReady;
-    this.quickCaptureReady = Promise.all([
-      import('../components/quick-capture-view.js'),
-      import('../core/capture-service.js'),
-    ])
+    this.quickCaptureReady = Promise.all([import('../components/daily-ui.js'), import('../core/capture-service.js')])
       .then(([{ QuickCaptureView, createQuickCaptureElements }, { CaptureService }]) => {
         this.quickCapture = new QuickCaptureView(createQuickCaptureElements(), this.db, new CaptureService(this.db), {
           onSaved: async ({ note }) => {
@@ -142,10 +139,7 @@ export class Phase4Controller {
   prepareTaskDashboard() {
     if (this.taskDashboard) return Promise.resolve(this.taskDashboard);
     if (this.taskDashboardReady) return this.taskDashboardReady;
-    this.taskDashboardReady = Promise.all([
-      import('../components/task-dashboard-view.js'),
-      import('../core/task-service.js'),
-    ])
+    this.taskDashboardReady = Promise.all([import('../components/daily-ui.js'), import('../core/task-service.js')])
       .then(([{ TaskDashboardView, createTaskDashboardElements }, { TaskService }]) => {
         this.taskDashboard = new TaskDashboardView(createTaskDashboardElements(), this.db, new TaskService(this.db), {
           onOpen: (task) => this.#openTask(task),
@@ -162,7 +156,7 @@ export class Phase4Controller {
   prepareCalendar() {
     if (this.calendar) return Promise.resolve(this.calendar);
     if (this.calendarReady) return this.calendarReady;
-    this.calendarReady = import('../components/calendar-view.js')
+    this.calendarReady = import('../components/daily-ui.js')
       .then(({ CalendarView, createCalendarElements }) => {
         this.calendar = new CalendarView(createCalendarElements(), this.db, {
           onOpenItem: (item) => {

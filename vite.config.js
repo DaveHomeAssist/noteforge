@@ -240,21 +240,14 @@ export default defineConfig(({ command, isPreview }) => ({
             // Fewer chunks compress better and cost fewer requests.
             { name: 'modal', test: /src[\\/]components[\\/](modal|main-view)\.js/ },
             { name: 'dates', test: /src[\\/]utils[\\/](tasks|local-date)\.js/ },
-            // Dialogs that open on demand, one file per route, and what loads together right
-            // after startup. The two never share a file, so a dialog that cannot be fetched
-            // never takes a running service with it. About 9 KiB less offline.
-            { name: 'daily-ui', test: /src[\\/]components[\\/](quick-capture|task-dashboard|calendar)-view\.js/ },
+            // What loads together right after startup. Dialogs that open on demand need no
+            // group: each route's -ui module in src/components is their one entry, so they
+            // share a file, no two files import each other, and a dialog that cannot be
+            // fetched never takes a running service with it. About 11 KiB less offline.
             {
               name: 'daily-core',
               test: /src[\\/](core[\\/](capture|task)-service|utils[\\/](daily-workflow|capture))\.js/,
             },
-            {
-              name: 'retrieval-ui',
-              test: /src[\\/](components[\\/](command-palette|(find-replace|archive|bulk-actions|link-tools)-view)|app[\\/]palette-commands|core[\\/]bulk-operations|utils[\\/]find-replace)\.js/,
-            },
-            { name: 'recovery-ui', test: /src[\\/]components[\\/](history|backup)-view\.js/ },
-            { name: 'conflict-ui', test: /src[\\/](components[\\/]conflict-view|core[\\/]conflict-recovery)\.js/ },
-            { name: 'settings-ui', test: /src[\\/]components[\\/](settings|trash)-view\.js/ },
             {
               name: 'workspace-ui',
               test: /src[\\/](components[\\/](clipper|reconciliation)-view|core[\\/]reconciliation-service|utils[\\/]vault-import)\.js/,

@@ -731,7 +731,7 @@ class App {
     if (this.linkTools) return this.linkTools;
     if (this.linkToolsReady) return this.linkToolsReady;
     this.linkToolsReady = Promise.all([
-      import('../components/link-tools-view.js'),
+      import('../components/retrieval-ui.js'),
       import('../core/knowledge-index.css'),
       this.db.initializeKnowledgeIndex(),
     ])
@@ -811,7 +811,7 @@ class App {
 
   async #createHistory() {
     const [{ HistoryView, createHistoryElements }] = await Promise.all([
-      import('../components/history-view.js'),
+      import('../components/recovery-ui.js'),
       this.#ensureRecovery(),
     ]);
     this.history = new HistoryView(createHistoryElements(), this.recovery, {
@@ -836,7 +836,7 @@ class App {
 
   async #createBackup() {
     const [{ BackupView, createBackupElements }] = await Promise.all([
-      import('../components/backup-view.js'),
+      import('../components/recovery-ui.js'),
       this.#ensureRecovery(),
     ]);
     this.backup = new BackupView(createBackupElements(), this.recovery, {
@@ -944,7 +944,7 @@ class App {
   #ensureTrash() {
     if (this.trash) return Promise.resolve(this.trash);
     if (this.trashReady) return this.trashReady;
-    this.trashReady = import('../components/trash-view.js')
+    this.trashReady = import('../components/settings-ui.js')
       .then(({ TrashView, createTrashElements }) => {
         this.trash = new TrashView(
           createTrashElements({ badge: this.el.trashBadge }),
@@ -966,8 +966,8 @@ class App {
   #ensurePalette() {
     if (this.palette) return Promise.resolve(this.palette);
     if (this.paletteReady) return this.paletteReady;
-    this.paletteReady = Promise.all([import('../components/command-palette.js'), import('./palette-commands.js')])
-      .then(([{ CommandPalette, createCommandPaletteElements }, { buildCommands }]) => {
+    this.paletteReady = import('../components/retrieval-ui.js')
+      .then(({ CommandPalette, createCommandPaletteElements, buildCommands }) => {
         const commandContext = this.#paletteContext();
         this.palette = new CommandPalette(createCommandPaletteElements(), {
           getNotes: () => this.db.getAllNotes(),
@@ -994,7 +994,7 @@ class App {
   #ensureSettings() {
     if (this.settings) return Promise.resolve(this.settings);
     if (this.settingsReady) return this.settingsReady;
-    this.settingsReady = import('../components/settings-view.js')
+    this.settingsReady = import('../components/settings-ui.js')
       .then(({ SettingsView, createSettingsElements }) => {
         this.settings = new SettingsView(createSettingsElements(), this.db, (settings) =>
           this.#applySettings(settings),
@@ -1011,7 +1011,7 @@ class App {
   #ensureArchive() {
     if (this.archive) return Promise.resolve(this.archive);
     if (this.archiveReady) return this.archiveReady;
-    this.archiveReady = import('../components/archive-view.js')
+    this.archiveReady = import('../components/retrieval-ui.js')
       .then(({ ArchiveView, createArchiveElements }) => {
         this.archive = new ArchiveView(createArchiveElements(), this.db, {
           onRestored: (id) => this.openNote(id),
@@ -1028,7 +1028,7 @@ class App {
   #ensureFindReplace() {
     if (this.findReplace) return Promise.resolve(this.findReplace);
     if (this.findReplaceReady) return this.findReplaceReady;
-    this.findReplaceReady = Promise.all([import('../components/find-replace-view.js'), this.#ensureRecovery()])
+    this.findReplaceReady = Promise.all([import('../components/retrieval-ui.js'), this.#ensureRecovery()])
       .then(([{ FindReplaceView, createFindReplaceElements }]) => {
         this.findReplace = new FindReplaceView(createFindReplaceElements(), this.db, this.editor, {
           refreshPreview: () => this.#refreshMutationPreview(),
@@ -1303,7 +1303,7 @@ class App {
   #ensureBulkActions() {
     if (this.bulkActions) return Promise.resolve(this.bulkActions);
     if (this.bulkActionsReady) return this.bulkActionsReady;
-    this.bulkActionsReady = Promise.all([import('../components/bulk-actions-view.js'), this.#ensureRecovery()])
+    this.bulkActionsReady = Promise.all([import('../components/retrieval-ui.js'), this.#ensureRecovery()])
       .then(([{ BulkActionsView, createBulkActionElements }]) => {
         this.bulkActions = new BulkActionsView(createBulkActionElements(), this.db, this.noteList, {
           refreshPreview: () => this.#refreshMutationPreview(),
