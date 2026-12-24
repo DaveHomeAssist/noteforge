@@ -26,4 +26,4 @@ Preserve Dave's manual titles and protected or uncertain sessions. Status belong
 
 ## Task queue
 
-Claimable work lives in [QUEUE.md](QUEUE.md); follow its How to Claim header and `/home/box/Dave/queues/CLAIM-PROTOCOL.md`.
+Claimable work lives in [QUEUE.md](QUEUE.md); follow its How to Claim header and `/home/box/Dave/queues/CLAIM-PROTOCOL.md`. Each task is also a row in `DB | Agent Work Queue` in Dave's Notion, the one task list for every agent: add, claim and close the row to match, with the date, the result and a commit or PR link.

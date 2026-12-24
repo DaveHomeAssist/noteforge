@@ -1,5 +1,7 @@
 # NoteForge Queue — Ground Lift lane (`DaveHomeAssist/noteforge`)
 
+> **One task list:** `DB | Agent Work Queue` in Dave's Notion is the task list for every agent, and its page holds the full rules. This file is this repo's claim lock and working copy of those rows. Claim here first by push, then set the matching row (Queue Key `noteforge/Q-001`) to agree. Every new task gets a row too. Close both in the same session, with the date, the result and a commit or PR link. If the two disagree, check git and the PR, then correct both. If you cannot write to Notion, update this file and say so in your report.
+
 > **How to Claim (Cross-Agent Protocol — Grok Bot, Codex, Claude):**
 > Canonical protocol: `/home/box/Dave/queues/CLAIM-PROTOCOL.md`.
 > 1. Sync first: `git fetch origin && git pull --rebase origin main`.
@@ -10,7 +12,7 @@
 
 - **Window:** Mon Dec 21, 2026 – Mon Jan 4, 2027 (2-week scope is an estimate; no capacity or ownership figure recorded)
 - **Baseline:** `main` at `da95829` (Release 1.4.0: Collections Sprint 1, Dec 20). Shell budget 98.0 KiB gzip (100,352 B); precache budget 290.0 KiB gzip (296,960 B, approved Dec 20). Since Release 1.6.0 (`b387f3a`, Dec 23) the precache budget is 312.0 KiB gzip (319,488 B, approved Dec 23).
-- **Box mirror:** `/home/box/Dave/queues/ground-lift.md` mirrors this file for box-level readers; this repo file is the source of truth.
+- **Box mirror:** `/home/box/Dave/queues/ground-lift.md` mirrors this file for box-level readers; claims are made in this repo file, not in the mirror.
 - **fmp-house-video:** no roadmap, backlog, queue, open items or Dependabot alerts (last change Sep 25, 2026); no sourced work for this window.
 
 ---
