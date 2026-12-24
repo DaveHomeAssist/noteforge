@@ -17,6 +17,12 @@ test.beforeEach(async ({ browser }) => {
     const { loadMarkdownRenderer } = await import('../src/utils/markdown.js');
     await loadMarkdownRenderer();
     await import('../src/styles.css');
+    // Firefox ignores the clipboardData given to a ClipboardEvent it did not make itself.
+    window.clipboard = (type, data) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: data });
+      document.activeElement.dispatchEvent(event);
+    };
     window.mount = (markdown) => {
       window.editor?.destroy();
       document.querySelector('main').innerHTML =
@@ -201,9 +207,7 @@ test('formatting, Enter and paste work on a selection over blocks', async () => 
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.setData('text/plain', '- x\n- y');
-    document.activeElement.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    window.clipboard('paste', data);
   });
   expect(await markdown()).toBe('alpha \n\n- x\n- y three');
 });
@@ -214,9 +218,7 @@ test('copy gives Markdown and HTML; cut removes the selection', async () => {
   await press('Shift+ArrowDown', 'Shift+ArrowDown');
   const copied = await page.evaluate(() => {
     const data = new DataTransfer();
-    document.activeElement.dispatchEvent(
-      new ClipboardEvent('cut', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    window.clipboard('cut', data);
     return [data.getData('text/plain'), data.getData('text/html')];
   });
   expect(copied[0]).toBe('**one**\n\n- beta two\n\ngamma');
@@ -285,9 +287,7 @@ test('@ and [[ link a note; pasting an address over text makes a link', async ()
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.setData('text/plain', 'https://example.com/a');
-    document.activeElement.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    window.clipboard('paste', data);
   });
   expect(await markdown()).toBe('read [this](https://example.com/a)');
 });

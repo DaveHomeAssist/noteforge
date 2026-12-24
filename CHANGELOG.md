@@ -7,6 +7,39 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-24
+
+### Added
+- Formatting in place. The block being edited shows bold as bold; the Markdown
+  markers appear only where the caret is.
+- Format keys (Ctrl on Windows and Linux, ⌘ on a Mac): B bold, I italic,
+  U underline, E code, Shift+S strikethrough, Shift+H highlight, Shift+K link.
+- A toolbar over selected text with the same formats, a link field and the block
+  actions. Alt+F10 moves into it from the keyboard.
+- Selecting text over several blocks by dragging, or with Shift and the arrow keys.
+  Typing, Enter, Delete, paste, cut, copy and formatting work on the whole selection.
+- Ctrl/⌘+A twice selects every block. Ctrl/⌘+click adds a block to the selection,
+  and Shift+arrow grows or shrinks it. Turn into, Duplicate and Move work on all of
+  them.
+- Ctrl/⌘+D duplicates a block, and Ctrl/⌘+Up or Down goes to the start or end of
+  the note.
+- `==highlight==` and `<u>underline</u>` show as such everywhere. ([Rules](docs/spec/nfm.md))
+- Typing `@` opens the same note list as `[[`.
+- Pasting an address over selected text makes it a link.
+
+### Changed
+- A block nobody edited is saved with exactly the bytes it had. Before, one edit
+  could respace or renumber other blocks in the note.
+- Copy and cut put Markdown and formatted text on the clipboard, and pasted Markdown
+  becomes blocks.
+- NoteForge renders Markdown with its own code instead of the `marked` package,
+  which makes room offline for the new editor.
+
+### Fixed
+- One selected image, divider, date or table can be copied and cut.
+- Option+Left and Right move by word on a Mac while typing instead of leaving the note.
+- Undo puts the caret back where the change was.
+
 ## [1.6.0] - 2026-12-23
 
 ### Added
