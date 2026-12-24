@@ -146,6 +146,21 @@ export function createBlockEditorPhase5Enhancer() {
       });
     },
 
+    /** An Edit button beside what a click opens instead: a bookmark or a synced block. */
+    offerEdit(row, block, editor) {
+      row.querySelector(':scope > .blk-side--edit')?.remove();
+      const content = row.querySelector(':scope > .blk');
+      const embed = !editor.parent && block.type === 'paragraph' && EMBED.exec(block.text);
+      if (!embed && !content?.querySelector(':scope > a.bookmark')) return;
+      const edit = sideButton('pencil', embed ? 'Edit synced block' : 'Edit bookmark', 'Edit');
+      edit.classList.add('blk-side--edit');
+      edit.addEventListener('click', () => {
+        if (!embed) return editor.focusBlock(block.id, 'end');
+        void extras().then((m) => m.editSynced(editor, row, { target: embed[1], id: embed[2] }));
+      });
+      content.after(edit);
+    },
+
     decorateRow(row, block, editor) {
       if (block.type === 'code' && block.meta?.lang === 'nf-chart') {
         const host = element('div', 'nf-chart');
@@ -156,20 +171,8 @@ export function createBlockEditorPhase5Enhancer() {
         return;
       }
       if (block.type === 'code' && block.meta?.lang === 'math') return decorateMath(row, block, editor);
-      if (row.querySelector(':scope > .blk > a.bookmark')) {
-        const edit = sideButton('pencil', 'Edit bookmark', 'Edit');
-        edit.addEventListener('click', () => editor.focusBlock(block.id, 'end'));
-        row.append(edit);
-      }
+      this.offerEdit(row, block, editor);
       if (!blockSupportsId(block) || editor.parent) return;
-      const embed = block.type === 'paragraph' && EMBED.exec(block.text);
-      if (embed) {
-        const edit = sideButton('pencil', 'Edit synced block', 'Edit');
-        edit.addEventListener('click', () =>
-          extras().then((m) => m.editSynced(editor, row, { target: embed[1], id: embed[2] })),
-        );
-        row.append(edit);
-      }
       const count = block.meta?.blockId && editor.comments.filter((c) => c.block === block.meta.blockId).length;
       if (count) {
         const label = `${count} comment${count === 1 ? '' : 's'}`;

@@ -1479,6 +1479,7 @@ export class BlockEditor {
     this.#commit(block, content);
     if (this.focusedId === block.id) this.focusedId = null;
     this.fillContent(content, block, /*raw*/ false);
+    this.enhancer?.offerEdit?.(row, block, this);
     this.#closeMenu();
   }
 

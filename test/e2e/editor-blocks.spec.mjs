@@ -96,6 +96,9 @@ test('a bookmark is made from an address, and edited as text', async () => {
   await expect(card.locator('strong')).toHaveText('My page');
   await expect(card.locator('small')).toHaveText('example.com');
   await expect(card).toHaveAttribute('href', 'https://www.example.com/a/page');
+  await page.getByRole('button', { name: 'Edit bookmark' }).click();
+  await page.keyboard.type('!');
+  expect(await markdown()).toBe('[My page](https://www.example.com/a/page "bookmark")\nWhat it says!');
 });
 
 test('an empty bookmark asks for the address', async () => {

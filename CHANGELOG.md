@@ -7,6 +7,8 @@ mirror) carry the deployed commit in `<meta name="noteforge-build">`.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
 ### Added
 - Blocks inside blocks. Lists, quotes, callouts, toggles and columns hold any other
   block, as deep as you like. Tab puts a block under the list item above it, and
