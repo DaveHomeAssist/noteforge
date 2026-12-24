@@ -205,11 +205,10 @@ export default defineConfig(({ command, isPreview }) => ({
     port: 5175,
     open: true,
   },
-  // Both runtime dependencies are known up front. Pre-bundling the lazy
-  // YAML adapter prevents a first Properties test/use from triggering Vite's
-  // dependency-discovery restart in the middle of an authoritative request.
+  // The runtime dependency is known up front. Pre-bundling it keeps its first use
+  // from triggering Vite's dependency-discovery restart in the middle of a request.
   optimizeDeps: {
-    include: ['dompurify', 'yaml'],
+    include: ['dompurify'],
   },
   build: {
     outDir: 'dist',
@@ -221,11 +220,8 @@ export default defineConfig(({ command, isPreview }) => ({
     // it would ask twice for a file that cannot be loaded.
     modulePreload: { polyfill: false, resolveDependencies: (file, deps) => deps.filter((dep) => dep !== file) },
     // Rolldown (Vite 8) otherwise inlines its small namespace-export helper into
-    // the first chunk that needs it, which was the lazy YAML parser, so every
-    // chunk using the helper (local-date, hence the Daily route) statically
-    // imported 103 KB of YAML. The runtime gets its own chunk, which Rolldown
-    // honours only while YAML is its own named group; the budget routes name
-    // that chunk as `chunk:yaml-vendor` (test/bundle-budgets.json).
+    // the first chunk that needs it, and every chunk using the helper then imports
+    // that one. The runtime gets its own chunk.
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -234,7 +230,6 @@ export default defineConfig(({ command, isPreview }) => ({
           includeDependenciesRecursively: false,
           groups: [
             { name: 'rolldown-runtime', test: /rolldown\/runtime/, priority: 10 },
-            { name: 'yaml-vendor', test: /node_modules[\\/]yaml[\\/]/ },
             // Small shared modules, grouped by who loads them together: always at
             // first paint, right after it, with any dialog, and with any date view.
             // Fewer chunks compress better and cost fewer requests.

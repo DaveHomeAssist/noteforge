@@ -11,7 +11,6 @@
     "Vanilla JavaScript (ES modules)",
     "Vite 8",
     "DOMPurify",
-    "yaml",
     "IndexedDB",
     "Service worker (PWA)",
     "Playwright Test and axe-core (testing)",

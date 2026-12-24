@@ -99,7 +99,9 @@ class Reader {
     this.skip();
     if (this.s[this.p] === '%') this.fail('UNSUPPORTED', 'YAML directives are not supported');
     start = this.p;
-    const node = this.p < this.s.length ? this.node(-1) : { value: null, start, end: start };
+    const empty =
+      this.p >= this.s.length || (!this.column() && /^\.\.\.(?=\s|$)/.test(this.s.slice(this.p, this.p + 4)));
+    const node = !empty ? this.node(-1) : { value: null, start, end: start };
     this.skip();
     if (/^\.\.\.(?=\s|$)/.test(this.s.slice(this.p)) && !this.column()) {
       this.p += 3;

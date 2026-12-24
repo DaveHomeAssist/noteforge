@@ -76,7 +76,7 @@
       "entries": [
         "src/app/phase5.js",
         "src/components/properties-view.js",
-        "chunk:yaml-vendor"
+        "src/utils/yaml.js"
       ],
       "gzipBudget": 48128
     },
