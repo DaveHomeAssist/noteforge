@@ -94,9 +94,11 @@ Rules (corpus `frontmatter-split-*`):
 
 ### 4.2 YAML subset — `frontmatter.js:parseFrontmatter`
 
-Parsed with `yaml` 2.9.0 `parseDocument` using: YAML 1.2, `schema: 'core'`,
-`customTags: []`, `merge: false`, `strict: true`, `uniqueKeys: true`,
-`stringKeys: true`, `maxAliasCount: 20`, `mapAsMap: true`.
+Read by `yaml.js:readYaml`, NoteForge's own reader for YAML 1.2 with the core
+schema. Keys are strings and unique, maps come back as `Map`, there are no merge
+keys, and at most 20 alias copies are made. Custom tags, directives, more than one
+document, and `? ` keys that are not one line of text are errors. `test/yaml.test.mjs`
+compares it with the `yaml` package, a development dependency only.
 
 | Result | Condition |
 |---|---|
@@ -139,10 +141,12 @@ number; timestamps and `YYYY-MM-DD` stay strings; anchors/aliases expand;
 
 Example: `---\na: 1\n---\nBody` + set `b: two` → `---\na: 1\nb: two\n---\nBody`.
 
-Preserved (corpus `frontmatter-set-property`): comments, key order, unknown
-nested values, the closing delimiter spelling (`---` or `...`), the frontmatter
-newline style, the original separator, and every body byte.
-Normalized: the YAML is re-emitted by `Document.toString({ lineWidth: 0 })`;
+An edit (`yaml.js:editYaml`) changes the lines of its own property only.
+Preserved (corpus `frontmatter-set-property`): the bytes of every other property,
+all comments, key order, the quotes around a changed text, the closing delimiter
+spelling (`---` or `...`), the frontmatter newline style, the original separator,
+and every body byte.
+Normalized: a list or map that is set is written in block style;
 a missing separator becomes one `newline`; a note with no frontmatter gains
 `---{nl}k: v{nl}---{nl}` using the body's newline style.
 Edits on `status: 'invalid'` throw `invalid_yaml` with `diagnostics`.
