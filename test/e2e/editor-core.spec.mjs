@@ -78,12 +78,12 @@ test('the toolbar formats, links, and stays out of the way', async () => {
   await bar.getByRole('button', { name: 'Link' }).click();
   await page.keyboard.type('https://example.com');
   await press('Enter');
-  expect(await markdown()).toBe('one [**two**](https://example.com) three');
+  expect(await markdown()).toBe('one **[two](https://example.com)** three');
   await press('ArrowRight');
   await expect(bar).toBeHidden();
   await caret(0, 0, 3);
   await press('Alt+F10', 'ArrowRight', 'Enter');
-  expect(await markdown()).toBe('*one* [**two**](https://example.com) three');
+  expect(await markdown()).toBe('*one* **[two](https://example.com)** three');
 });
 
 test('Shift+arrow carries a selection into the next block, and typing replaces it', async () => {
