@@ -281,7 +281,9 @@ test('deferred startup invalidates an open recovery review and requires another 
       await startupGate;
       await route.continue();
     });
-    await app.goto(devUrl());
+    // Firefox can hold the load event until the held phase5.js module arrives,
+    // so waiting for load here would wait for a gate this test opens later.
+    await app.goto(devUrl(), { waitUntil: 'domcontentloaded' });
     await app.evaluate(() => window.app.ready);
     await app.waitForFunction(() => window.app.phase6);
     await app.evaluate(() => window.app.phase6.ready);
