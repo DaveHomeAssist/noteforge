@@ -162,12 +162,12 @@
 
 - [ ] **Q-017** — Inline formatting in place, format keys and toolbar
   - `status:` `claimed`
-  - `claimed_by:` `claude:cloud`
-  - `claimed_at:` `2026-12-24T09:20:00Z`
-  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `claimed_by:` `grokbot:ground-lift`
+  - `claimed_at:` `2026-12-28T00:10:46-05:00`
+  - `lease_until:` `2026-12-28T02:10:46-05:00`
   - `branch_or_pr:` `ci/check`
   - `done_when:` Bold, italic, underline, strikethrough, code, highlight and links show in the block being edited, by key and by toolbar; the corpus and golden notes stay byte-identical after load, save and reload; an edit changes only its own block.
-  - `notes:` Source: ROADMAP.md Release 2.4. Dave, 2026-12-24: "Keep mine" (NoteForge's own editor, no outside editor components). Design: `docs/architecture/editor_core.md`.
+  - `notes:` Source: ROADMAP.md Release 2.4. Dave, 2026-12-24: "Keep mine" (NoteForge's own editor, no outside editor components). Design: `docs/architecture/editor_core.md`. Reclaimed by grokbot:ground-lift Dec 28, 2026 12:10 AM ET: the claude:cloud lease expired Dec 25, 7:00 AM ET, and `ci/check` has had no commits since Dec 24, 4:52 AM ET. The work is built on `ci/check` (tip `04d643d`, CI 51559648160 green).
 
 - [ ] **Q-018** — Select, type and format over several blocks
   - `status:` `claimed`
