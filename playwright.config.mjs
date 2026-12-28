@@ -45,6 +45,7 @@ export default defineConfig({
         "feature-recovery.spec.mjs",
         "component-clarity.spec.mjs",
         "editor-core.spec.mjs",
+        "editor-format-keys.spec.mjs",
         "editor-nest.spec.mjs",
         "editor-blocks.spec.mjs",
         "editor-scale.spec.mjs",
