@@ -160,41 +160,41 @@
 
 ## Phase D — Editor core (Release 2.4)
 
-- [ ] **Q-017** — Inline formatting in place, format keys and toolbar
-  - `status:` `claimed`
+- [x] **Q-017** — Inline formatting in place, format keys and toolbar
+  - `status:` `done`
   - `claimed_by:` `grokbot:ground-lift`
   - `claimed_at:` `2026-12-28T00:10:46-05:00`
   - `lease_until:` `2026-12-28T02:10:46-05:00`
-  - `branch_or_pr:` `ci/check`
+  - `branch_or_pr:` `main` at `8ecc531`, deployed at `bc7050c`
   - `done_when:` Bold, italic, underline, strikethrough, code, highlight and links show in the block being edited, by key and by toolbar; the corpus and golden notes stay byte-identical after load, save and reload; an edit changes only its own block.
-  - `notes:` Source: ROADMAP.md Release 2.4. Dave, 2026-12-24: "Keep mine" (NoteForge's own editor, no outside editor components). Design: `docs/architecture/editor_core.md`. Reclaimed by grokbot:ground-lift Dec 28, 2026 12:10 AM ET: the claude:cloud lease expired Dec 25, 7:00 AM ET, and `ci/check` has had no commits since Dec 24, 4:52 AM ET. The work is built on `ci/check` (tip `04d643d`, CI 51559648160 green).
+  - `notes:` Source: ROADMAP.md Release 2.4. Dave, 2026-12-24: "Keep mine" (NoteForge's own editor, no outside editor components). Design: `docs/architecture/editor_core.md`. Reclaimed by grokbot:ground-lift Dec 28, 2026 12:10 AM ET: the claude:cloud lease expired Dec 25, 7:00 AM ET, and `ci/check` has had no commits since Dec 24, 4:52 AM ET. The work is built on `ci/check` (tip `04d643d`, CI 51559648160 green). Done 2026-12-28: Landed Dec 28, 2026 from `ci/check` (tip `04d643d`, rebased onto `main` as `3fbebd7`..`42758b5`) plus `8ecc531` (format-key tests for Ctrl and ⌘). The block being edited shows bold, italic, underline, strikethrough, code, highlight and links; Ctrl/⌘+B, I, U, E, Shift+S, Shift+H and Shift+K and the selection toolbar apply them. Local: check, typecheck (46, baseline 46), 813/813 unit, Playwright 733 passed in Chromium and Firefox (one unrelated record-vault timeout passed on rerun, 25/25); new `test/e2e/editor-format-keys.spec.mjs` 7/7 in Chromium and Firefox. Shell 100,040 / 100,352 B gzip, precache 306,338 / 319,488 B gzip; budgets unchanged. CI 52234042784 on `8ecc531` failed only on the pre-existing Firefox flake `conflict-recovery.spec.mjs:269` (same test timed out once on `main` at `eeec5c0`, Dec 24); fixed in `bc7050c`. CI 52240261698 on `bc7050c` green, including deploy and release v1.8.0: https://github.com/DaveHomeAssist/noteforge/actions/runs/52240261698 .
 
-- [ ] **Q-018** — Select, type and format over several blocks
-  - `status:` `open`
+- [x] **Q-018** — Select, type and format over several blocks
+  - `status:` `done`
   - `claimed_by:` `none`
   - `claimed_at:` `none`
   - `lease_until:` `none`
-  - `branch_or_pr:` `ci/check`
+  - `branch_or_pr:` `main` at `8ecc531`, deployed at `bc7050c`
   - `done_when:` Drag, Shift+arrow and Select All cover several blocks; typing, Backspace, Enter, paste, copy, cut and formatting act on the whole selection as one undo step, in Chromium, Firefox and WebKit.
-  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 6. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it.
+  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 6. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it. Done 2026-12-28 by grokbot:ground-lift while landing Q-017: Selection over several blocks (drag, Shift+arrow, Ctrl/⌘+A twice, Ctrl/⌘+click) with typing, Enter, delete, paste, copy, cut and formatting on the whole selection shipped in 1.7.0; `test/e2e/editor-core.spec.mjs` covers it in Chromium, Firefox and WebKit. Landed Dec 28, 2026 from `ci/check` (tip `04d643d`, rebased onto `main` as `3fbebd7`..`42758b5`) plus `8ecc531` (format-key tests for Ctrl and ⌘). Shell 100,040 / 100,352 B gzip, precache 306,338 / 319,488 B gzip; budgets unchanged. CI 52234042784 on `8ecc531` failed only on the pre-existing Firefox flake `conflict-recovery.spec.mjs:269` (same test timed out once on `main` at `eeec5c0`, Dec 24); fixed in `bc7050c`. CI 52240261698 on `bc7050c` green, including deploy and release v1.8.0: https://github.com/DaveHomeAssist/noteforge/actions/runs/52240261698 .
 
-- [ ] **Q-019** — Nested blocks and new blocks
-  - `status:` `open`
+- [x] **Q-019** — Nested blocks and new blocks
+  - `status:` `done`
   - `claimed_by:` `none`
   - `claimed_at:` `none`
   - `lease_until:` `none`
-  - `branch_or_pr:` `ci/check`
+  - `branch_or_pr:` `main` at `8ecc531`, deployed at `bc7050c`
   - `done_when:` Lists, quotes, callouts and toggles hold children; columns, math, bookmark cards and synced blocks can be added and edited; all of it is Markdown an older build keeps byte for byte.
-  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 4. Depends on Q-017. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it.
+  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 4. Depends on Q-017. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it. Done 2026-12-28 by grokbot:ground-lift while landing Q-017: Nested blocks (lists, quotes, callouts, toggles, columns) and math, bookmarks and synced blocks shipped in 1.8.0; `test/e2e/editor-nest.spec.mjs` and `test/block-extras.test.mjs` cover them. Landed Dec 28, 2026 from `ci/check` (tip `04d643d`, rebased onto `main` as `3fbebd7`..`42758b5`) plus `8ecc531` (format-key tests for Ctrl and ⌘). Shell 100,040 / 100,352 B gzip, precache 306,338 / 319,488 B gzip; budgets unchanged. CI 52234042784 on `8ecc531` failed only on the pre-existing Firefox flake `conflict-recovery.spec.mjs:269` (same test timed out once on `main` at `eeec5c0`, Dec 24); fixed in `bc7050c`. CI 52240261698 on `bc7050c` green, including deploy and release v1.8.0: https://github.com/DaveHomeAssist/noteforge/actions/runs/52240261698 .
 
-- [ ] **Q-020** — Multi-block drag, move to page, copy link and block comments
-  - `status:` `open`
+- [x] **Q-020** — Multi-block drag, move to page, copy link and block comments
+  - `status:` `done`
   - `claimed_by:` `none`
   - `claimed_at:` `none`
   - `lease_until:` `none`
-  - `branch_or_pr:` `ci/check`
+  - `branch_or_pr:` `main` at `8ecc531`, deployed at `bc7050c`
   - `done_when:` Selected blocks move together by drag, can move to another note, and can carry a note to self.
-  - `notes:` Source: ROADMAP.md Release 2.4. Depends on Q-018. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it.
+  - `notes:` Source: ROADMAP.md Release 2.4. Depends on Q-018. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it. Done 2026-12-28 by grokbot:ground-lift while landing Q-017: Multi-block drag, move to another note, copy link for several blocks and block comments shipped in 1.8.0; `test/e2e/editor-blocks.spec.mjs` covers them. Landed Dec 28, 2026 from `ci/check` (tip `04d643d`, rebased onto `main` as `3fbebd7`..`42758b5`) plus `8ecc531` (format-key tests for Ctrl and ⌘). Shell 100,040 / 100,352 B gzip, precache 306,338 / 319,488 B gzip; budgets unchanged. CI 52234042784 on `8ecc531` failed only on the pre-existing Firefox flake `conflict-recovery.spec.mjs:269` (same test timed out once on `main` at `eeec5c0`, Dec 24); fixed in `bc7050c`. CI 52240261698 on `bc7050c` green, including deploy and release v1.8.0: https://github.com/DaveHomeAssist/noteforge/actions/runs/52240261698 .
 
 ## Held
 
