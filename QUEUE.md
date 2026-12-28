@@ -170,31 +170,31 @@
   - `notes:` Source: ROADMAP.md Release 2.4. Dave, 2026-12-24: "Keep mine" (NoteForge's own editor, no outside editor components). Design: `docs/architecture/editor_core.md`. Reclaimed by grokbot:ground-lift Dec 28, 2026 12:10 AM ET: the claude:cloud lease expired Dec 25, 7:00 AM ET, and `ci/check` has had no commits since Dec 24, 4:52 AM ET. The work is built on `ci/check` (tip `04d643d`, CI 51559648160 green).
 
 - [ ] **Q-018** — Select, type and format over several blocks
-  - `status:` `claimed`
-  - `claimed_by:` `claude:cloud`
-  - `claimed_at:` `2026-12-24T09:20:00Z`
-  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
   - `branch_or_pr:` `ci/check`
   - `done_when:` Drag, Shift+arrow and Select All cover several blocks; typing, Backspace, Enter, paste, copy, cut and formatting act on the whole selection as one undo step, in Chromium, Firefox and WebKit.
-  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 6.
+  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 6. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it.
 
 - [ ] **Q-019** — Nested blocks and new blocks
-  - `status:` `claimed`
-  - `claimed_by:` `claude:cloud`
-  - `claimed_at:` `2026-12-24T09:20:00Z`
-  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
   - `branch_or_pr:` `ci/check`
   - `done_when:` Lists, quotes, callouts and toggles hold children; columns, math, bookmark cards and synced blocks can be added and edited; all of it is Markdown an older build keeps byte for byte.
-  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 4. Depends on Q-017.
+  - `notes:` Source: ROADMAP.md Release 2.4 and EDITOR_FEEDBACK_AND_SHORTCUTS.md item 4. Depends on Q-017. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it.
 
 - [ ] **Q-020** — Multi-block drag, move to page, copy link and block comments
-  - `status:` `claimed`
-  - `claimed_by:` `claude:cloud`
-  - `claimed_at:` `2026-12-24T09:20:00Z`
-  - `lease_until:` `2026-12-25T12:00:00Z`
+  - `status:` `open`
+  - `claimed_by:` `none`
+  - `claimed_at:` `none`
+  - `lease_until:` `none`
   - `branch_or_pr:` `ci/check`
   - `done_when:` Selected blocks move together by drag, can move to another note, and can carry a note to self.
-  - `notes:` Source: ROADMAP.md Release 2.4. Depends on Q-018.
+  - `notes:` Source: ROADMAP.md Release 2.4. Depends on Q-018. Claim released 2026-12-28: it expired 2026-12-25 12:00 UTC. Unmerged work is on [`ci/check`](https://github.com/DaveHomeAssist/noteforge/tree/ci/check) at `04d643d`; start from it.
 
 ## Held
 
